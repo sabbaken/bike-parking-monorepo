@@ -35,11 +35,18 @@ function toQueueItem({
   latitude,
   longitude,
   created_at,
-  revision: _revision,
-  ...row
+  id,
+  number,
+  author,
+  reason,
+  status,
 }: QueueRow) {
   return {
-    ...row,
+    id,
+    number,
+    author,
+    reason,
+    status,
     spotId: spot_id,
     coordinates: { latitude, longitude },
     createdAt: created_at.toISOString(),
