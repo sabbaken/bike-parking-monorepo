@@ -16,7 +16,7 @@ export default function GalleryScreen() {
   return (
     <SafeAreaView style={styles.screen}>
       <StatusBar style="light" />
-      {spot.data?.photos.length ? <Gallery photos={spot.data.photos} photo={photo} /> : (
+      {!spot.isError && spot.data?.photos.length ? <Gallery photos={spot.data.photos} photo={photo} /> : (
         <>
           <GalleryHeader label="Фото парковки" />
           <View style={styles.empty}>
@@ -57,7 +57,7 @@ function Gallery({ photos, photo }: { photos: PublicSpot['photos']; photo?: stri
         onMomentumScrollEnd={(event) => setIndex(Math.round(event.nativeEvent.contentOffset.x / width))}
         renderItem={({ item, index: itemIndex }) => (
           <View style={{ width, flex: 1 }}>
-            <Image accessible accessibilityLabel={`Фото парковки ${itemIndex + 1}`} source={item.url} contentFit="contain" style={styles.image} />
+            <Image cachePolicy="none" accessible accessibilityLabel={`Фото парковки ${itemIndex + 1}`} source={item.url} contentFit="contain" style={styles.image} />
           </View>
         )}
       />

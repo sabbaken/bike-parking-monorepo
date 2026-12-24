@@ -6,6 +6,7 @@ import type {
   PublicSpot,
 } from '@bike-parking/contracts';
 import { DataSource } from 'typeorm';
+import { publicMediaUrl } from '../media/public-media-url';
 
 interface MapRow extends Coordinates {
   id: string;
@@ -92,21 +93,16 @@ export class ParkingService {
       [id],
     );
     if (!spot) throw new NotFoundException({ code: 'NOT_FOUND' });
-    const baseUrl = process.env.S3_PUBLIC_BASE_URL?.replace(/\/+$/, '');
     const { latitude, longitude, photos, ...summary } = spot;
-    const mediaUrl = (key: string) =>
-      baseUrl + '/' + key.split('/').map(encodeURIComponent).join('/');
     return {
       ...summary,
       coordinates: { latitude, longitude },
       status: 'published',
-      photos: baseUrl
-        ? photos.map(({ id, key, thumbnailKey }) => ({
-            id,
-            url: mediaUrl(key),
-            thumbnailUrl: mediaUrl(thumbnailKey),
-          }))
-        : [],
+      photos: photos.flatMap(({ id, key, thumbnailKey }) => {
+        const url = publicMediaUrl(key);
+        const thumbnailUrl = publicMediaUrl(thumbnailKey);
+        return url && thumbnailUrl ? [{ id, url, thumbnailUrl }] : [];
+      }),
     };
   }
 }

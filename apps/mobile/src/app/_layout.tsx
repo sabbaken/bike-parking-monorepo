@@ -25,6 +25,8 @@ function Navigator() {
         <Stack.Screen name="gallery/[id]" options={{ presentation: 'fullScreenModal', headerShown: false }} />
         <Stack.Screen name="add-parking" options={{ presentation: 'formSheet', title: 'Новая парковка', sheetAllowedDetents: [0.85, 1], sheetGrabberVisible: true }} />
         <Stack.Screen name="parking-camera" options={{ presentation: 'fullScreenModal', title: 'Камера' }} />
+        <Stack.Screen name="moderation/index" options={{ title: 'Модерация' }} />
+        <Stack.Screen name="moderation/[id]" options={{ title: 'Проверка заявки' }} />
         <Stack.Screen name="select-position" options={{ presentation: 'fullScreenModal', title: 'Место парковки' }} />
       </Stack.Protected>
       <Stack.Protected guard={!onboarded}>

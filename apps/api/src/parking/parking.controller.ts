@@ -3,6 +3,7 @@ import {
   Controller,
   ForbiddenException,
   Get,
+  Header,
   Headers,
   Post,
   Req,
@@ -29,6 +30,7 @@ export class ParkingController {
     private readonly submissions: ParkingSubmissionsService,
   ) {}
 
+  @Header('Cache-Control', 'no-store')
   @Get('map')
   map(@Query() raw: unknown) {
     const parsed = mapViewportSchema.safeParse(raw);
@@ -83,6 +85,7 @@ export class ParkingController {
     return this.submissions.submit(session.user.id, key, request);
   }
 
+  @Header('Cache-Control', 'no-store')
   @Get(':id')
   spot(@Param('id', ParseUUIDPipe) id: string) {
     return this.parking.spot(id);

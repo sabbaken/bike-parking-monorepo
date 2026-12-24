@@ -47,6 +47,7 @@ services:
       S3_SECRET_ACCESS_KEY: test
       S3_PRIVATE_BUCKET: bike-parking-private
       S3_PUBLIC_BUCKET: bike-parking-public
+      S3_PUBLIC_BASE_URL: ${S3_PUBLIC_BASE_URL:-http://127.0.0.1:4566/bike-parking-public}
     ports:
       - '${API_PORT:-3000}:3000'
     depends_on:

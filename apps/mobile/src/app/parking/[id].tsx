@@ -11,7 +11,7 @@ export default function SpotScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const spot = useQuery(spotQueryOptions(apiUrl, id));
   const palette = usePalette();
-  const data = spot.data;
+  const data = spot.isError ? undefined : spot.data;
   return (
     <SafeAreaView style={styles.safe} edges={['bottom', 'left', 'right']}>
       <ScrollView contentContainerStyle={styles.body}>
@@ -40,7 +40,7 @@ export default function SpotScreen() {
                     accessibilityLabel={`Открыть фото ${index + 1} из ${data.photos.length}`}
                     onPress={() => router.push({ pathname: '/gallery/[id]', params: { id, photo: photo.id } })}
                   >
-                    <Image source={photo.thumbnailUrl} contentFit="cover" style={[styles.photo, { backgroundColor: palette.surface }]} />
+                    <Image cachePolicy="none" source={photo.thumbnailUrl} contentFit="cover" style={[styles.photo, { backgroundColor: palette.surface }]} />
                   </Pressable>
                 ))}
               </ScrollView>

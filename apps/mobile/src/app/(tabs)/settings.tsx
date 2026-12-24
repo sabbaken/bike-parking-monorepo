@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { Alert, Button, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { isActiveAdmin } from '../../features/moderation/access';
 import { LegalLinks } from '../../features/auth/sign-in-options';
 import { usePalette } from '../../lib/appearance';
 import { authClient } from '../../lib/auth-client';
@@ -43,6 +44,7 @@ export default function SettingsScreen() {
       {session.data ? (
         <View style={styles.account}>
           <Text style={{ color: palette.text, fontSize: 18 }}>{session.data.user.name}</Text>
+          {isActiveAdmin(session.data.user) && <Button title="Модерация" onPress={() => router.push('/moderation')} />}
           <Button title="Выйти" onPress={() => void logout()} />
           <Button title="Удалить аккаунт" color="#bd3337" onPress={() => {
             Alert.alert('Удалить аккаунт?', 'Ваши опубликованные парковки останутся на карте без имени автора.', [

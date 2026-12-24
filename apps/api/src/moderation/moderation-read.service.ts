@@ -1,0 +1,157 @@
+import {
+  moderationPageSize,
+  type Coordinates,
+  type ModerationFilter,
+  type ModerationKind,
+  type ModerationQueueItem,
+  type ModerationReview,
+} from '@bike-parking/contracts';
+import {
+  Injectable,
+  NotFoundException,
+  ServiceUnavailableException,
+  StreamableFile,
+} from '@nestjs/common';
+import { DataSource } from 'typeorm';
+import { MediaStorageService } from '../media/media-storage.service';
+import { ParkingSubmissionsService } from '../parking/parking-submissions.service';
+
+interface QueueRow extends Coordinates {
+  id: string;
+  spot_id: string;
+  number: number;
+  author: string | null;
+  reason: string;
+  status: ModerationQueueItem['status'];
+  created_at: Date;
+  revision: number;
+}
+
+const queueColumns = `s.id AS spot_id, s.number, s.moderation_reason AS reason,
+  ST_Y(s.location) AS latitude, ST_X(s.location) AS longitude, u.nickname AS author`;
+
+function toQueueItem({
+  spot_id,
+  latitude,
+  longitude,
+  created_at,
+  revision: _revision,
+  ...row
+}: QueueRow) {
+  return {
+    ...row,
+    spotId: spot_id,
+    coordinates: { latitude, longitude },
+    createdAt: created_at.toISOString(),
+  };
+}
+
+@Injectable()
+export class ModerationReadService {
+  constructor(
+    private readonly db: DataSource,
+    private readonly storage: MediaStorageService,
+    private readonly submissions: ParkingSubmissionsService,
+  ) {}
+
+  async queue(
+    kind: ModerationKind,
+    filter: ModerationFilter,
+    before: string | null,
+  ) {
+    const query =
+      kind === 'spot'
+        ? `SELECT s.id, s.status, s.created_at, s.moderation_revision AS revision, ${queueColumns}
+         FROM parking_spots s LEFT JOIN "user" u ON u.id = s.author_id
+         WHERE ($1::boolean OR s.status = 'pending') AND ($2::uuid IS NULL OR (s.created_at, s.id) <
+           (SELECT c.created_at, c.id FROM parking_spots c WHERE c.id = $2))
+         ORDER BY s.created_at DESC, s.id DESC LIMIT $3`
+        : `SELECT p.id, p.status, p.created_at, p.moderation_revision AS revision, ${queueColumns}
+         FROM parking_photos p JOIN parking_spots s ON s.id = p.spot_id
+         LEFT JOIN "user" u ON u.id = p.author_id
+         WHERE ($1::boolean OR (p.status = 'pending' AND s.status IN ('pending', 'published')))
+         AND ($2::uuid IS NULL OR (p.created_at, p.id) <
+           (SELECT c.created_at, c.id FROM parking_photos c WHERE c.id = $2))
+         ORDER BY p.created_at DESC, p.id DESC LIMIT $3`;
+    const rows: QueueRow[] = await this.db.query(query, [
+      filter === 'all',
+      before,
+      moderationPageSize + 1,
+    ]);
+    return {
+      items: rows
+        .slice(0, moderationPageSize)
+        .map((row) => ({ kind, ...toQueueItem(row) })),
+      next:
+        rows.length > moderationPageSize
+          ? rows[moderationPageSize - 1].id
+          : null,
+    };
+  }
+
+  async review(id: string): Promise<ModerationReview> {
+    const [row]: (QueueRow & { status: ModerationReview['spot']['status'] })[] =
+      await this.db.query(
+        `SELECT s.id, s.status, s.created_at, s.moderation_revision AS revision, ${queueColumns}
+       FROM parking_spots s LEFT JOIN "user" u ON u.id = s.author_id WHERE s.id = $1`,
+        [id],
+      );
+    if (!row) throw new NotFoundException({ code: 'NOT_FOUND' });
+    const spot = {
+      ...toQueueItem(row),
+      status: row.status,
+      revision: row.revision,
+    };
+    const [photos, nearby, history] = await Promise.all([
+      this.db.query<ModerationReview['photos']>(
+        `SELECT p.id, u.nickname AS author, p.status, p.moderation_revision AS revision,
+           (p.private_deleted_at IS NULL) AS "hasPrivateImage", (p.public_key IS NOT NULL) AS public
+         FROM parking_photos p LEFT JOIN "user" u ON u.id = p.author_id
+         WHERE p.spot_id = $1 ORDER BY p.created_at, p.id`,
+        [id],
+      ),
+      this.submissions.nearby(spot.coordinates),
+      this.db.query<
+        (Omit<ModerationReview['history'][number], 'createdAt'> & {
+          createdAt: Date;
+        })[]
+      >(
+        `SELECT id, moderator_nickname AS moderator, action, reason,
+           CASE WHEN photo_id IS NULL THEN 'spot' ELSE 'photo' END AS kind,
+           coalesce(photo_id, spot_id) AS "targetId", created_at AS "createdAt"
+         FROM moderation_actions WHERE spot_id = $1 ORDER BY created_at DESC, id DESC LIMIT 50`,
+        [id],
+      ),
+    ]);
+    return {
+      spot,
+      photos,
+      nearby: nearby.spots.filter((candidate) => candidate.id !== id),
+      history: history.map((entry) => ({
+        ...entry,
+        createdAt: entry.createdAt.toISOString(),
+      })),
+    };
+  }
+
+  async photo(id: string, thumbnail: boolean) {
+    const [row]: { key: string }[] = await this.db.query(
+      `SELECT CASE WHEN $2 THEN private_thumbnail_key ELSE private_key END AS key
+       FROM parking_photos WHERE id = $1 AND private_deleted_at IS NULL`,
+      [id, thumbnail],
+    );
+    if (!row) throw new NotFoundException({ code: 'NOT_FOUND' });
+    try {
+      const { body, contentLength } = await this.storage.readPrivate(row.key);
+      return new StreamableFile(body, {
+        type: 'image/jpeg',
+        length: contentLength,
+      });
+    } catch (error) {
+      if ((error as { name?: string })?.name === 'NoSuchKey') {
+        throw new NotFoundException({ code: 'NOT_FOUND' });
+      }
+      throw new ServiceUnavailableException({ code: 'STORAGE_UNAVAILABLE' });
+    }
+  }
+}

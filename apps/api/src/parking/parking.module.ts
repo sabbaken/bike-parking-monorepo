@@ -9,6 +9,6 @@ import { ParkingService } from './parking.service';
   imports: [AuthModule, MediaModule],
   controllers: [ParkingController],
   providers: [ParkingService, ParkingSubmissionsService],
-  exports: [ParkingService],
+  exports: [ParkingService, ParkingSubmissionsService],
 })
 export class ParkingModule {}
