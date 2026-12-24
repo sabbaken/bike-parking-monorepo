@@ -1,27 +1,49 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { Provider } from 'react-redux';
-import { store } from '../state/store';
+import { useEffect, useState } from 'react';
+import { ActivityIndicator, View } from 'react-native';
+import { Provider, useSelector } from 'react-redux';
+import { initializeSettings, type RootState, store } from '../state/store';
+import { usePalette } from '../lib/appearance';
 
 const queryClient = new QueryClient();
-export const unstable_settings = { anchor: '(tabs)' };
+
+function Navigator() {
+  const onboarded = useSelector((state: RootState) => state.settings.onboardingCompleted);
+  const palette = usePalette();
+  return (
+    <Stack screenOptions={{
+      contentStyle: { backgroundColor: palette.background },
+      headerStyle: { backgroundColor: palette.background },
+      headerTintColor: palette.accent,
+    }}>
+      <Stack.Protected guard={onboarded}>
+        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack.Screen name="sign-in" options={{ presentation: 'formSheet', title: 'Вход', sheetAllowedDetents: [0.65, 1], sheetGrabberVisible: true }} />
+        <Stack.Screen name="parking/[id]" options={{ presentation: 'formSheet', headerShown: false, sheetAllowedDetents: [0.5, 0.9], sheetGrabberVisible: true }} />
+        <Stack.Screen name="gallery/[id]" options={{ presentation: 'fullScreenModal', headerShown: false }} />
+        <Stack.Screen name="add-parking" options={{ presentation: 'formSheet', title: 'Новая парковка', sheetAllowedDetents: [0.85, 1], sheetGrabberVisible: true }} />
+        <Stack.Screen name="prototype-camera" options={{ presentation: 'fullScreenModal', title: 'Камера' }} />
+      </Stack.Protected>
+      <Stack.Protected guard={!onboarded}>
+        <Stack.Screen name="onboarding" options={{ headerShown: false, gestureEnabled: false }} />
+      </Stack.Protected>
+    </Stack>
+  );
+}
 
 export default function RootLayout() {
+  const [ready, setReady] = useState(false);
+  const palette = usePalette();
+  useEffect(() => { void initializeSettings().then(() => setReady(true)); }, []);
+  if (!ready) return <View style={{ flex: 1, backgroundColor: palette.background, justifyContent: 'center' }}><ActivityIndicator /></View>;
+
   return (
     <Provider store={store}>
       <QueryClientProvider client={queryClient}>
         <StatusBar style="auto" />
-        <Stack>
-          <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-          <Stack.Screen name="prototype-sheet" options={{
-            headerShown: false,
-            presentation: 'formSheet',
-            sheetAllowedDetents: [0.35, 0.8],
-            sheetGrabberVisible: true,
-          }} />
-          <Stack.Screen name="prototype-camera" options={{ presentation: 'fullScreenModal', title: 'Камера' }} />
-        </Stack>
+        <Navigator />
       </QueryClientProvider>
     </Provider>
   );

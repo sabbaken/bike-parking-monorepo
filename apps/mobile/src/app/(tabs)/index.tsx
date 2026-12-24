@@ -1,14 +1,173 @@
-import { router } from 'expo-router';
-import { Button, StyleSheet, View } from 'react-native';
-import { PrototypeMap } from '../../features/map/prototype-map';
+import type { MapMarker } from '@bike-parking/contracts';
+import { mapQueryOptions } from '@bike-parking/queries';
+import { useQuery } from '@tanstack/react-query';
+import * as Location from 'expo-location';
+import { router, useIsFocused } from 'expo-router';
+import { useEffect, useRef, useState } from 'react';
+import { AccessibilityInfo, Alert, AppState, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useDispatch, useSelector } from 'react-redux';
+import { NativeParkingMap, type CameraChange, type NativeMapRef } from '../../features/map/native-map';
+import { startRegion, toViewport, viewportForRegion } from '../../features/map/viewport';
+import { apiUrl } from '../../lib/api-url';
+import { usePalette } from '../../lib/appearance';
+import { authClient } from '../../lib/auth-client';
+import { requestLocation, showLocationUnavailable } from '../../lib/location';
+import { saveRegion, type RootState } from '../../state/store';
 
 export default function MapScreen() {
+  const initialStoredRegion = useSelector((state: RootState) => state.settings.lastRegion);
+  const [initial] = useState(() => initialStoredRegion ?? startRegion);
+  const [viewport, setViewport] = useState(() => viewportForRegion(initial));
+  const [hasLocation, setHasLocation] = useState(false);
+  const [following, setFollowing] = useState(false);
+  const [centering, setCentering] = useState(false);
+  const mapRef = useRef<NativeMapRef>(null);
+  const gestureVersion = useRef(0);
+  const initialLocationUsed = useRef(initialStoredRegion !== null);
+  const settled = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const dispatch = useDispatch();
+  const focused = useIsFocused();
+  const palette = usePalette();
+  const insets = useSafeAreaInsets();
+  const map = useQuery(mapQueryOptions(apiUrl, viewport));
+  const session = authClient.useSession();
+
+  useEffect(() => {
+    async function readPermission() {
+      const current = await Location.getForegroundPermissionsAsync().catch(() => undefined);
+      setHasLocation(current?.granted ?? false);
+      if (!current?.granted) setFollowing(false);
+    }
+    void readPermission();
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') void readPermission();
+    });
+    return () => subscription.remove();
+  }, []);
+
+  useEffect(() => {
+    if (!hasLocation || !focused || initialLocationUsed.current) return;
+    let cancelled = false;
+    void (async () => {
+      const known = await Location.getLastKnownPositionAsync({ maxAge: 60_000 });
+      const { coords } = known ?? await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+      if (cancelled || gestureVersion.current) return;
+      initialLocationUsed.current = true;
+      mapRef.current?.moveTo(coords, 14);
+    })().catch(() => {});
+    return () => { cancelled = true; };
+  }, [hasLocation, focused]);
+
+  useEffect(() => {
+    if (!following || !focused || !hasLocation) return;
+    let removed = false;
+    let watcher: Location.LocationSubscription | undefined;
+    void Location.watchPositionAsync({ accuracy: Location.Accuracy.Balanced, distanceInterval: 8 }, ({ coords }) => {
+      if (!removed) mapRef.current?.moveTo(coords, 16);
+    }).then((active) => {
+      if (removed) active.remove();
+      else watcher = active;
+    }).catch(() => { if (!removed) setFollowing(false); });
+    return () => { removed = true; watcher?.remove(); };
+  }, [following, focused, hasLocation]);
+
+  useEffect(() => () => { if (settled.current) clearTimeout(settled.current); }, []);
+
+  function onCameraMove(event: CameraChange) {
+    const next = toViewport(event);
+    const { latitude, longitude } = event.coordinates;
+    if (!next || latitude === undefined || longitude === undefined) return;
+    if (settled.current) clearTimeout(settled.current);
+    const publish = () => {
+      const region = { coordinates: { latitude, longitude }, zoom: next.zoom };
+      setViewport(next);
+      dispatch(saveRegion(region));
+    };
+    if (Platform.OS === 'android') settled.current = setTimeout(publish, 350);
+    else publish();
+  }
+
+  async function center() {
+    setCentering(true);
+    const version = gestureVersion.current;
+    try {
+      const granted = await requestLocation();
+      setHasLocation(granted);
+      if (!granted) return showLocationUnavailable();
+      const last = await Location.getLastKnownPositionAsync({ maxAge: 60_000 });
+      const { coords } = last ?? await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+      if (gestureVersion.current !== version) return;
+      mapRef.current?.moveTo(coords, 16);
+      setFollowing(true);
+      AccessibilityInfo.announceForAccessibility('Показана ваша позиция');
+    } catch {
+      Alert.alert('Не удалось определить местоположение');
+    } finally {
+      setCentering(false);
+    }
+  }
+
+  function onGesture() {
+    gestureVersion.current++;
+    if (following) setFollowing(false);
+  }
+
+  function openMarker(marker: MapMarker) {
+    if (marker.kind === 'spot') return router.push({ pathname: '/parking/[id]', params: { id: marker.id } });
+    setFollowing(false);
+    mapRef.current?.moveTo(marker.coordinates, Math.min(22, viewport.zoom + 2));
+  }
+
+  function addParking() {
+    if (!session.data) {
+      router.push({ pathname: '/sign-in', params: { next: 'add-parking' } });
+      return;
+    }
+    router.push('/add-parking');
+  }
+
   return (
     <View style={styles.screen}>
-      <PrototypeMap />
-      <Button title="Открыть шторку" onPress={() => router.push('/prototype-sheet')} />
+      <NativeParkingMap
+        ref={mapRef}
+        initial={initial}
+        markers={map.data?.markers}
+        onMarkerPress={openMarker}
+        onCameraMove={onCameraMove}
+        onGesture={onGesture}
+        hasLocation={hasLocation}
+      />
+      {map.isError && (
+        <Pressable accessibilityRole="button" onPress={() => void map.refetch()} style={[styles.retry, { top: insets.top + 6, backgroundColor: palette.background }]}>
+          <Text style={{ color: palette.text }}>Не удалось обновить карту. Повторить</Text>
+        </Pressable>
+      )}
+      <View style={styles.actions} pointerEvents="box-none">
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Моя позиция"
+          accessibilityState={{ selected: following, busy: centering }}
+          disabled={centering}
+          onPress={() => void center()}
+          style={[styles.location, { backgroundColor: following ? '#0758e6' : '#14171b' }]}
+        >
+          <Text style={styles.locationLabel}>➤</Text>
+        </Pressable>
+        <Pressable accessibilityRole="button" onPress={addParking} style={styles.add}>
+          <Text style={styles.addLabel}>＋  Добавить парковку</Text>
+        </Pressable>
+      </View>
     </View>
   );
 }
 
-const styles = StyleSheet.create({ screen: { flex: 1 } });
+const styles = StyleSheet.create({
+  screen: { flex: 1 },
+  actions: { position: 'absolute', bottom: 18, left: 18, right: 18, gap: 12 },
+  location: { alignSelf: 'flex-end', width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
+  locationLabel: { color: '#fff', fontSize: 24, transform: [{ rotate: '-40deg' }] },
+  add: { backgroundColor: '#14171b', minHeight: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
+  addLabel: { color: '#fff', fontSize: 17, fontWeight: '700' },
+  retry: { position: 'absolute', alignSelf: 'center', padding: 12, borderRadius: 16 },
+});

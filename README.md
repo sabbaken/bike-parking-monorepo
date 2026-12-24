@@ -25,7 +25,7 @@ pnpm android  # Android development build
 pnpm mobile   # Metro для установленной development build
 ```
 
-Прототип открывает нативную карту, три вкладки, системную шторку и камеру с подтверждением или пересъёмкой. Проверка разрешения геолокации повторяется после возврата из системных настроек.
+Приложение открывает публичную нативную карту, карточки парковок со снимками и три вкладки. Проверка разрешения геолокации повторяется после возврата из системных настроек.
 
 ## Проверки
 
@@ -33,3 +33,16 @@ pnpm mobile   # Metro для установленной development build
 pnpm check
 pnpm --filter @bike-parking/api test:e2e --runInBand
 ```
+
+## Вход через Google и Apple
+
+API использует Better Auth с интеграцией NestJS. Мобильное приложение хранит cookie сессии в Expo SecureStore. Google и Apple открываются в системном браузере на обеих платформах. Отключено автоматическое связывание аккаунтов по email.
+
+1. Задайте `BETTER_AUTH_URL` и `BETTER_AUTH_SECRET` в корневом `.env`. Для OAuth нужен публичный HTTPS-адрес API, в том числе при тестировании. Создайте секрет командой `openssl rand -base64 32`. Без настроек провайдеров доступна гостевая карта.
+2. Создайте OAuth-клиент Google типа Web application и зарегистрируйте redirect URI `$BETTER_AUTH_URL/api/auth/callback/google`. Заполните `GOOGLE_OAUTH_CLIENT_ID` и `GOOGLE_OAUTH_CLIENT_SECRET`.
+3. Для Apple зарегистрируйте Services ID, связанный с App ID `com.bikeparking.app`. Зарегистрируйте домен и return URL `$BETTER_AUTH_URL/api/auth/callback/apple`. Заполните `APPLE_OAUTH_CLIENT_ID` значением Services ID, а `APPLE_OAUTH_CLIENT_SECRET` JWT клиента. Заменяйте JWT до окончания срока действия.
+4. Укажите тот же адрес в `EXPO_PUBLIC_API_URL`. Для сборки задайте `EXPO_PUBLIC_TERMS_URL` и `EXPO_PUBLIC_PRIVACY_URL` со ссылками на опубликованные документы.
+
+Роль модератора задаётся на сервере в поле `role` таблицы `"user"`. В обычной регистрации Better Auth выдаёт роль `member`. Для публикации одобренных фото задайте `S3_PUBLIC_BASE_URL` с адресом публичного бакета, доступным мобильным устройствам.
+
+Для пилота после MVP выбран [Geoapify Reverse Geocoding](https://www.geoapify.com/get-started-with-maps-api/). Бесплатный тариф предусматривает 3000 кредитов в день и атрибуцию. Для городов предусмотрите собственный устойчивый ID и соответствие идентификатору провайдера.
