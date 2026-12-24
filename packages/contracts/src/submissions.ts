@@ -1,0 +1,82 @@
+import { z } from 'zod';
+import { coordinatesSchema, type Coordinates } from './coordinates';
+import { photoStatusSchema, spotStatusSchema } from './parking';
+
+export const submissionLimits = {
+  positionAgeMs: 60_000,
+  clockSkewMs: 5_000,
+  accuracyMeters: 50,
+  offsetMeters: 75,
+  duplicateRadiusMeters: 35,
+  photos: 3,
+  photoBytes: 12 * 1024 * 1024,
+} as const;
+
+export const positionMeasurementSchema = coordinatesSchema.extend({
+  measuredAt: z.number().int().positive(),
+  accuracy: z.number().nonnegative(),
+  mocked: z.boolean().optional(),
+});
+export type PositionMeasurement = z.infer<typeof positionMeasurementSchema>;
+
+export const createParkingSchema = z.object({
+  coordinates: coordinatesSchema,
+  position: positionMeasurementSchema,
+  allowDuplicate: z.boolean().default(false),
+});
+export type CreateParking = z.input<typeof createParkingSchema>;
+
+export const submissionError = {
+  invalidInput: 'INVALID_INPUT',
+  accountInactive: 'ACCOUNT_INACTIVE',
+  stalePosition: 'POSITION_STALE',
+  inaccuratePosition: 'POSITION_INACCURATE',
+  offsetTooFar: 'POSITION_TOO_FAR',
+  duplicate: 'NEARBY_PARKING',
+  photoRequired: 'PHOTO_REQUIRED',
+  tooManyPhotos: 'TOO_MANY_PHOTOS',
+  uploadTooLarge: 'UPLOAD_TOO_LARGE',
+  uploadTimedOut: 'UPLOAD_TIMED_OUT',
+  invalidPhoto: 'PHOTO_INVALID',
+  unsupportedPhoto: 'PHOTO_UNSUPPORTED',
+  photoDimensions: 'PHOTO_DIMENSIONS',
+  rateLimited: 'SUBMISSION_RATE_LIMITED',
+  inProgress: 'SUBMISSION_IN_PROGRESS',
+  busy: 'UPLOAD_BUSY',
+  storageUnavailable: 'STORAGE_UNAVAILABLE',
+} as const;
+
+export function distanceMeters(a: Coordinates, b: Coordinates) {
+  const rad = Math.PI / 180;
+  const latitude = (b.latitude - a.latitude) * rad;
+  const longitude = (b.longitude - a.longitude) * rad;
+  const chord = Math.sin(latitude / 2) ** 2
+    + Math.cos(a.latitude * rad) * Math.cos(b.latitude * rad) * Math.sin(longitude / 2) ** 2;
+  return 12_742_017.6 * Math.asin(Math.sqrt(Math.min(1, chord)));
+}
+
+export function positionError(position: PositionMeasurement, target: Coordinates, at = Date.now()) {
+  const age = at - position.measuredAt;
+  if (age > submissionLimits.positionAgeMs || age < -submissionLimits.clockSkewMs) return submissionError.stalePosition;
+  if (position.accuracy > submissionLimits.accuracyMeters) return submissionError.inaccuratePosition;
+  if (distanceMeters(position, target) > submissionLimits.offsetMeters) return submissionError.offsetTooFar;
+}
+
+export const nearbyParkingSchema = z.object({
+  id: z.string().uuid(),
+  number: z.number().int().positive(),
+  coordinates: coordinatesSchema,
+  distanceMeters: z.number().nonnegative(),
+});
+export const nearbyParkingResponseSchema = z.object({ spots: z.array(nearbyParkingSchema) });
+
+export const ownParkingSchema = z.object({
+  id: z.string().uuid(),
+  number: z.number().int().positive(),
+  status: spotStatusSchema,
+  coordinates: coordinatesSchema,
+  createdAt: z.string().datetime(),
+  photos: z.array(z.object({ id: z.string().uuid(), status: photoStatusSchema })),
+});
+export type OwnParking = z.infer<typeof ownParkingSchema>;
+export const ownParkingResponseSchema = z.object({ spots: z.array(ownParkingSchema) });

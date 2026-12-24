@@ -6,3 +6,4 @@ export type HealthResponse = z.infer<typeof healthResponseSchema>;
 export * from './coordinates';
 export * from './auth';
 export * from './parking';
+export * from './submissions';

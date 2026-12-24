@@ -24,7 +24,8 @@ function Navigator() {
         <Stack.Screen name="parking/[id]" options={{ presentation: 'formSheet', headerShown: false, sheetAllowedDetents: [0.5, 0.9], sheetGrabberVisible: true }} />
         <Stack.Screen name="gallery/[id]" options={{ presentation: 'fullScreenModal', headerShown: false }} />
         <Stack.Screen name="add-parking" options={{ presentation: 'formSheet', title: 'Новая парковка', sheetAllowedDetents: [0.85, 1], sheetGrabberVisible: true }} />
-        <Stack.Screen name="prototype-camera" options={{ presentation: 'fullScreenModal', title: 'Камера' }} />
+        <Stack.Screen name="parking-camera" options={{ presentation: 'fullScreenModal', title: 'Камера' }} />
+        <Stack.Screen name="select-position" options={{ presentation: 'fullScreenModal', title: 'Место парковки' }} />
       </Stack.Protected>
       <Stack.Protected guard={!onboarded}>
         <Stack.Screen name="onboarding" options={{ headerShown: false, gestureEnabled: false }} />

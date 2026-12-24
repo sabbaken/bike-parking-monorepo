@@ -53,6 +53,12 @@ export const auth = betterAuth({
   },
   user: {
     additionalFields: {
+      status: {
+        type: ['active', 'blocked'],
+        defaultValue: 'active',
+        input: false,
+        required: true,
+      },
       nickname: {
         type: 'string',
         defaultValue: () => 'Велосипедист ' + randomBytes(4).toString('hex'),

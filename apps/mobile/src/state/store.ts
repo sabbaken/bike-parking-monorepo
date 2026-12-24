@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { configureStore, createSlice, type PayloadAction } from '@reduxjs/toolkit';
 import type { Coordinates } from '@bike-parking/contracts';
+import { parkingDraftReducer } from './parking-draft';
 
 export interface MapRegion {
   coordinates: Coordinates;
@@ -30,7 +31,7 @@ const settings = createSlice({
 });
 
 export const { completeOnboarding, saveRegion } = settings.actions;
-export const store = configureStore({ reducer: { settings: settings.reducer } });
+export const store = configureStore({ reducer: { settings: settings.reducer, parkingDraft: parkingDraftReducer } });
 export type RootState = ReturnType<typeof store.getState>;
 export type AppDispatch = typeof store.dispatch;
 
