@@ -1,0 +1,62 @@
+services:
+  db:
+    image: ghcr.io/baosystems/postgis:17-3.5
+    environment:
+      POSTGRES_DB: bike_parking
+      POSTGRES_USER: bike_parking
+      POSTGRES_PASSWORD: bike_parking
+    ports:
+      - '127.0.0.1:5432:5432'
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U bike_parking -d bike_parking']
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  storage:
+    image: localstack/localstack:4.7.0
+    environment:
+      SERVICES: s3
+    ports:
+      - '127.0.0.1:4566:4566'
+    volumes:
+      - ./localstack/init-s3.sh:/etc/localstack/init/ready.d/init-s3.sh:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'awslocal s3api head-bucket --bucket bike-parking-private && awslocal s3api head-bucket --bucket bike-parking-public']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  api:
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile
+    command: ['sh', '-ec', 'node node_modules/typeorm/cli.js migration:run -d dist/database/data-source.js && exec node dist/main.js']
+    env_file:
+      - path: ../.env
+        required: false
+    environment:
+      DATABASE_URL: postgres://bike_parking:bike_parking@db:5432/bike_parking
+      S3_ENDPOINT: http://storage:4566
+      S3_REGION: us-east-1
+      S3_ACCESS_KEY_ID: test
+      S3_SECRET_ACCESS_KEY: test
+      S3_PRIVATE_BUCKET: bike-parking-private
+      S3_PUBLIC_BUCKET: bike-parking-public
+    ports:
+      - '${API_PORT:-3000}:3000'
+    depends_on:
+      db:
+        condition: service_healthy
+      storage:
+        condition: service_healthy
+    healthcheck:
+      test: ['CMD', 'node', '-e', 'fetch("http://localhost:3000/health").then(r => { if (!r.ok) process.exit(1) }).catch(() => process.exit(1))']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+volumes:
+  db:

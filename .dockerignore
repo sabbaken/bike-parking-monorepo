@@ -1,0 +1,10 @@
+.git
+.idea
+.github
+**/node_modules
+**/dist
+**/coverage
+**/.expo
+**/.env
+**/.env.*
+tmp

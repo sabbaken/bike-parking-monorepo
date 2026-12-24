@@ -1,0 +1,23 @@
+FROM node:24-bookworm-slim AS build
+WORKDIR /workspace
+ENV PNPM_HOME=/pnpm
+ENV PATH=/pnpm:$PATH
+RUN npm install --global pnpm@12.14.0
+
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY apps/api/package.json apps/api/package.json
+COPY apps/mobile/package.json apps/mobile/package.json
+COPY packages/contracts/package.json packages/contracts/package.json
+COPY packages/queries/package.json packages/queries/package.json
+RUN pnpm --filter @bike-parking/api... install --frozen-lockfile
+COPY apps/api apps/api
+COPY packages/contracts packages/contracts
+RUN pnpm build:api && pnpm --filter @bike-parking/api deploy --legacy --prod /opt/api
+
+FROM node:24-bookworm-slim AS runtime
+WORKDIR /app
+ENV NODE_ENV=production
+COPY --from=build --chown=node:node /opt/api ./
+USER node
+EXPOSE 3000
+CMD ["node", "dist/main.js"]

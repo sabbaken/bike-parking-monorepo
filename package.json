@@ -1,0 +1,25 @@
+{
+  "name": "bike-parking",
+  "private": true,
+  "packageManager": "pnpm@12.14.0",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "scripts": {
+    "api": "pnpm build:packages && pnpm --filter @bike-parking/api start:dev",
+    "mobile": "pnpm --filter @bike-parking/mobile start",
+    "ios": "pnpm --filter @bike-parking/mobile ios",
+    "android": "pnpm --filter @bike-parking/mobile android",
+    "infra:up": "docker compose -f infra/compose.yaml up -d --wait db storage",
+    "infra:down": "docker compose -f infra/compose.yaml down",
+    "stack:up": "docker compose -f infra/compose.yaml up -d --build --wait",
+    "migration:run": "pnpm --filter @bike-parking/api migration:run",
+    "migration:revert": "pnpm --filter @bike-parking/api migration:revert",
+    "build:api": "pnpm -r --filter @bike-parking/api... build",
+    "build:packages": "pnpm -r --filter './packages/*' build",
+    "typecheck": "pnpm build:packages && pnpm -r typecheck",
+    "lint": "pnpm -r lint",
+    "test": "pnpm build:packages && pnpm -r test",
+    "check": "pnpm typecheck && pnpm lint && pnpm test"
+  }
+}
