@@ -1,4 +1,5 @@
 import type { MapViewport } from '@bike-parking/contracts';
+import { Platform } from 'react-native';
 import type { MapRegion } from '../../state/store';
 import type { CameraChange } from './native-map';
 
@@ -10,6 +11,13 @@ export const startRegion: MapRegion = {
 export function viewportForRegion(region: MapRegion): MapViewport {
   const delta = 360 / 2 ** region.zoom;
   return toViewport({ ...region, latitudeDelta: delta, longitudeDelta: delta })!;
+}
+
+// The zoom that makes the map show the same region when it is passed back to the camera.
+// expo-maps turns a zoom into a square of degrees and MapKit fits that square on the screen, while the reported zoom
+// describes the visible width alone. Far north the height is the tighter side, so the reported zoom is smaller than the given one.
+export function cameraZoom({ zoom, latitudeDelta, longitudeDelta }: CameraChange) {
+  return Platform.OS === 'ios' ? Math.log2(360 / Math.min(latitudeDelta, longitudeDelta)) : zoom;
 }
 
 const wrapLongitude = (value: number) => ((value + 180) % 360 + 360) % 360 - 180;
@@ -24,6 +32,7 @@ export function toViewport(event: CameraChange): MapViewport | undefined {
     east: width === 360 ? 180 : wrapLongitude(longitude + width / 2),
     south: Math.max(-90, latitude - height / 2),
     north: Math.min(90, latitude + height / 2),
-    zoom: Math.min(22, Math.max(0, Math.floor(event.zoom))),
+    // MapKit reports 12.9999998 for 13.
+    zoom: Math.min(22, Math.max(0, Math.floor(event.zoom + 0.001))),
   };
 }

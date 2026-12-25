@@ -9,7 +9,7 @@ import { AccessibilityInfo, Alert, AppState, Platform, Pressable, StyleSheet, Te
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useDispatch, useSelector } from 'react-redux';
 import { NativeParkingMap, type CameraChange, type NativeMapRef } from '../../features/map/native-map';
-import { startRegion, toViewport, viewportForRegion } from '../../features/map/viewport';
+import { cameraZoom, startRegion, toViewport, viewportForRegion } from '../../features/map/viewport';
 import { apiUrl } from '../../lib/api-url';
 import { usePalette } from '../../lib/appearance';
 import { authClient } from '../../lib/auth-client';
@@ -20,15 +20,15 @@ import { saveRegion, type RootState } from '../../state/store';
 const attributionGap = 32;
 
 export default function MapScreen() {
-  const initialStoredRegion = useSelector((state: RootState) => state.settings.lastRegion);
-  const [initial] = useState(() => initialStoredRegion ?? startRegion);
+  const lastRegion = useSelector((state: RootState) => state.settings.lastRegion);
+  const [initial] = useState(() => lastRegion ?? startRegion);
   const [viewport, setViewport] = useState(() => viewportForRegion(initial));
   const [hasLocation, setHasLocation] = useState(false);
   const [following, setFollowing] = useState(false);
   const [centering, setCentering] = useState(false);
   const mapRef = useRef<NativeMapRef>(null);
   const gestureVersion = useRef(0);
-  const initialLocationUsed = useRef(initialStoredRegion !== null);
+  const initialLocationUsed = useRef(lastRegion !== null);
   const settled = useRef<ReturnType<typeof setTimeout> | null>(null);
   const dispatch = useDispatch();
   const focused = useIsFocused();
@@ -86,7 +86,7 @@ export default function MapScreen() {
     if (!next || latitude === undefined || longitude === undefined) return;
     if (settled.current) clearTimeout(settled.current);
     const publish = () => {
-      const region = { coordinates: { latitude, longitude }, zoom: next.zoom };
+      const region = { coordinates: { latitude, longitude }, zoom: cameraZoom(event) };
       setViewport(next);
       dispatch(saveRegion(region));
     };
@@ -122,7 +122,7 @@ export default function MapScreen() {
   function openMarker(marker: MapMarker) {
     if (marker.kind === 'spot') return router.push({ pathname: '/parking/[id]', params: { id: marker.id } });
     setFollowing(false);
-    mapRef.current?.moveTo(marker.coordinates, Math.min(22, viewport.zoom + 2));
+    mapRef.current?.moveTo(marker.coordinates, Math.min(22, (lastRegion ?? initial).zoom + 2));
   }
 
   function addParking() {

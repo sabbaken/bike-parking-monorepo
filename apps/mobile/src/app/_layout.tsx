@@ -28,8 +28,19 @@ function Navigator() {
           // An iOS modal ignores <StatusBar>. On Android this option would outlive the screen.
           statusBarStyle: Platform.OS === 'ios' ? 'light' : undefined,
         }} />
-        <Stack.Screen name="parking/[id]" options={{ presentation: 'formSheet', headerShown: false, sheetAllowedDetents: [0.5, 0.9], sheetGrabberVisible: true }} />
-        <Stack.Screen name="gallery/[id]" options={{ presentation: 'fullScreenModal', headerShown: false }} />
+        <Stack.Screen name="parking/[id]" options={{
+          presentation: 'formSheet',
+          headerShown: false,
+          sheetAllowedDetents: 'fitToContents',
+          sheetGrabberVisible: true,
+          // Android has square corners by default, iOS follows the system.
+          sheetCornerRadius: Platform.OS === 'android' ? 16 : undefined,
+        }} />
+        <Stack.Screen name="gallery/[id]" options={{
+          presentation: 'fullScreenModal',
+          headerShown: false,
+          statusBarStyle: Platform.OS === 'ios' ? 'auto' : undefined,
+        }} />
         <Stack.Screen name="add-parking" options={{ presentation: 'formSheet', title: 'Новая парковка', sheetAllowedDetents: [0.85, 1], sheetGrabberVisible: true }} />
         <Stack.Screen name="parking-camera" options={{ presentation: 'fullScreenModal', title: 'Камера' }} />
         <Stack.Screen name="moderation/index" options={{ title: 'Модерация' }} />

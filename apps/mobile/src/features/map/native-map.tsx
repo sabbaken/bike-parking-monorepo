@@ -136,7 +136,11 @@ export function NativeParkingMap({
           }))}
           onCameraMove={cameraChanged}
           onMapClick={({ coordinates }) => selectLegacyAppleMarker(coordinates)}
-          onAnnotationClick={(marker) => select(marker.id)}
+          onAnnotationClick={(marker) => {
+            // MapKit keeps the annotation selected and ignores the next tap on it.
+            if (!legacyAppleMap) apple.current?.selectAnnotation(undefined, { moveCamera: false });
+            select(marker.id);
+          }}
         />
       ) : Platform.OS === 'android' && Constants.expoConfig?.extra?.googleMapsConfigured ? (
         <GoogleMaps.View

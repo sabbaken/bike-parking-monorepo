@@ -1,47 +1,57 @@
+import type { PublicSpot } from '@bike-parking/contracts';
 import { spotQueryOptions } from '@bike-parking/queries';
 import { useQuery } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
 import { useState } from 'react';
-import { ActivityIndicator, Button, FlatList, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import type { PublicSpot } from '@bike-parking/contracts';
+import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { LoadError } from '../../features/parking/load-error';
 import { apiUrl } from '../../lib/api-url';
+import { usePalette } from '../../lib/appearance';
 
 export default function GalleryScreen() {
   const { id, photo } = useLocalSearchParams<{ id: string; photo?: string }>();
   const spot = useQuery(spotQueryOptions(apiUrl, id));
+  const palette = usePalette();
 
+  if (!spot.isError && spot.data?.photos.length) return <Gallery photos={spot.data.photos} photo={photo} />;
   return (
-    <SafeAreaView style={styles.screen}>
-      <StatusBar style="light" />
-      {!spot.isError && spot.data?.photos.length ? <Gallery photos={spot.data.photos} photo={photo} /> : (
-        <>
-          <GalleryHeader label="Фото парковки" />
-          <View style={styles.empty}>
-            {spot.isPending ? <ActivityIndicator color="#fff" /> : <Text style={styles.label}>Фото недоступны</Text>}
-            {spot.isError && <Button title="Повторить" onPress={() => void spot.refetch()} />}
-          </View>
-        </>
-      )}
-    </SafeAreaView>
+    <>
+      <GalleryHeader label="Фото парковки" />
+      <View style={styles.empty}>
+        {spot.isPending && <ActivityIndicator color={palette.secondary} />}
+        {spot.isError && <LoadError message="Не удалось загрузить фото" onRetry={() => void spot.refetch()} />}
+        {spot.isSuccess && <Text maxFontSizeMultiplier={2} style={[styles.message, { color: palette.secondary }]}>Фото недоступны</Text>}
+      </View>
+    </>
   );
 }
 
 function GalleryHeader({ label }: { label: string }) {
+  const palette = usePalette();
+  const insets = useSafeAreaInsets();
   return (
-    <View style={styles.header}>
-      <Text accessibilityRole="header" accessibilityLiveRegion="polite" style={styles.label}>{label}</Text>
-      <Pressable accessibilityRole="button" accessibilityLabel="Закрыть" onPress={() => router.back()} style={styles.close}>
-        <Text style={styles.closeLabel}>×</Text>
+    <View style={[styles.header, { paddingTop: insets.top, backgroundColor: palette.background, borderBottomColor: palette.border }]}>
+      <Pressable accessibilityRole="button" accessibilityLabel="Назад" onPress={() => router.back()} style={styles.back}>
+        <Image source={require('../../../assets/chevron-left.svg')} tintColor={palette.accent} style={styles.backIcon} />
       </Pressable>
+      <Text
+        maxFontSizeMultiplier={2}
+        accessibilityRole="header"
+        accessibilityLiveRegion="polite"
+        style={[styles.label, { color: palette.text }]}
+      >
+        {label}
+      </Text>
+      <View style={styles.back} />
     </View>
   );
 }
 
 function Gallery({ photos, photo }: { photos: PublicSpot['photos']; photo?: string }) {
   const { width } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
   const [index, setIndex] = useState(() => Math.max(0, photos.findIndex((entry) => entry.id === photo)));
   return (
     <>
@@ -52,13 +62,19 @@ function Gallery({ photos, photo }: { photos: PublicSpot['photos']; photo?: stri
         horizontal
         pagingEnabled
         showsHorizontalScrollIndicator={false}
+        style={{ marginBottom: insets.bottom }}
         initialScrollIndex={Math.min(index, photos.length - 1)}
         getItemLayout={(_, i) => ({ length: width, offset: width * i, index: i })}
         onMomentumScrollEnd={(event) => setIndex(Math.round(event.nativeEvent.contentOffset.x / width))}
         renderItem={({ item, index: itemIndex }) => (
-          <View style={{ width, flex: 1 }}>
-            <Image cachePolicy="none" accessible accessibilityLabel={`Фото парковки ${itemIndex + 1}`} source={item.url} contentFit="contain" style={styles.image} />
-          </View>
+          <Image
+            cachePolicy="none"
+            accessible
+            accessibilityLabel={`Фото парковки ${itemIndex + 1}`}
+            source={item.url}
+            contentFit="contain"
+            style={{ width, height: '100%' }}
+          />
         )}
       />
     </>
@@ -66,11 +82,10 @@ function Gallery({ photos, photo }: { photos: PublicSpot['photos']; photo?: stri
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#0c0c0c' },
+  header: { flexDirection: 'row', alignItems: 'center', borderBottomWidth: StyleSheet.hairlineWidth },
+  back: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  backIcon: { width: 24, height: 24 },
+  label: { flex: 1, fontSize: 17, fontWeight: '600', textAlign: 'center' },
   empty: { flex: 1, justifyContent: 'center', alignItems: 'center' },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 18, paddingVertical: 8 },
-  close: { width: 44, height: 44, borderRadius: 22, backgroundColor: '#303030', justifyContent: 'center', alignItems: 'center' },
-  label: { color: '#fff', fontSize: 17, fontWeight: '600' },
-  closeLabel: { color: '#fff', fontSize: 25 },
-  image: { flex: 1, width: '100%' },
+  message: { fontSize: 16 },
 });
