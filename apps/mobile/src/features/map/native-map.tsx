@@ -3,7 +3,7 @@ import Constants from 'expo-constants';
 import { Image, type ImageRef } from 'expo-image';
 import { AppleMaps, GoogleMaps } from 'expo-maps';
 import { useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from 'react';
-import { Platform, StyleSheet, Text, View } from 'react-native';
+import { PixelRatio, Platform, StyleSheet, Text, View } from 'react-native';
 import { usePalette } from '../../lib/appearance';
 import type { MapRegion } from '../../state/store';
 
@@ -39,11 +39,22 @@ function markerTitle(marker: MapMarker) {
   return marker.kind === 'spot' ? `Парковка №${marker.number}` : `Парковок: ${marker.count}`;
 }
 
-function markerBitmap(label: string) {
-  const size = 84;
+// expo-maps draws an annotation icon at 50 points, whatever the size of the bitmap is.
+// CoreSVG needs a font it knows to draw bold text, and puts it slightly to the right.
+const appleIcon = { pixels: 50 * PixelRatio.get(), viewBox: '-3 -3 90 90', x: 40, fontFamily: 'Helvetica' };
+const androidIcon = { pixels: 84, viewBox: '0 0 84 84', x: 42, fontFamily: 'sans-serif' };
+
+// Labels repeat on every map, and null remembers a bitmap that could not be drawn.
+const bitmaps = new Map<string, ImageRef | null>();
+
+async function loadBitmap(label: string) {
+  if (bitmaps.has(label)) return;
+  const { pixels, viewBox, x, fontFamily } = Platform.OS === 'ios' ? appleIcon : androidIcon;
   const font = label.length > 3 ? 24 : label.length > 2 ? 28 : 36;
-  const glyph = `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 84 84"><circle cx="42" cy="42" r="37" fill="${markerColor}" stroke="white" stroke-width="5"/><text x="42" y="54" text-anchor="middle" fill="white" font-family="sans-serif" font-size="${font}" font-weight="bold">${label}</text></svg>`;
-  return Image.loadAsync({ uri: 'data:image/svg+xml;base64,' + btoa(glyph) });
+  const glyph = `<svg xmlns="http://www.w3.org/2000/svg" width="${pixels}" height="${pixels}" viewBox="${viewBox}"><circle cx="42" cy="42" r="37" fill="${markerColor}" stroke="white" stroke-width="5"/><text x="${x}" y="${42 + font * 0.36}" text-anchor="middle" fill="white" font-family="${fontFamily}" font-size="${font}" font-weight="700">${label}</text></svg>`;
+  // An explicit size makes iOS return a bitmap: a map annotation can't draw a vector image.
+  const size = Platform.OS === 'ios' ? { maxWidth: pixels, maxHeight: pixels } : undefined;
+  bitmaps.set(label, await Image.loadAsync({ uri: 'data:image/svg+xml;base64,' + btoa(glyph) }, size).catch(() => null));
 }
 
 export function NativeParkingMap({
@@ -61,22 +72,14 @@ export function NativeParkingMap({
   const legacyAppleMap = Platform.OS === 'ios' && Number.parseInt(String(Platform.Version), 10) < 18;
   const apple = useRef<AppleMaps.MapView>(null);
   const google = useRef<GoogleMaps.MapView>(null);
-  const [bitmaps, setBitmaps] = useState<Record<string, ImageRef>>({});
+  const [, setDrawn] = useState('');
   const labels = useMemo(() => [...new Set(markers.map(markerLabel))].sort().join(','), [markers]);
   const markerById = useMemo(() => new Map(markers.map((marker) => [marker.id, marker])), [markers]);
 
   useEffect(() => {
-    if (Platform.OS !== 'android' || !labels) return;
+    if (!labels) return;
     let cancelled = false;
-    void Promise.all(labels.split(',').map(async (label) => {
-      try {
-        return [label, await markerBitmap(label)] as const;
-      } catch {
-        return null;
-      }
-    })).then((entries) => {
-      if (!cancelled) setBitmaps(Object.fromEntries(entries.filter((entry) => entry !== null)));
-    });
+    void Promise.all(labels.split(',').map(loadBitmap)).then(() => { if (!cancelled) setDrawn(labels); });
     return () => { cancelled = true; };
   }, [labels]);
 
@@ -126,13 +129,15 @@ export function NativeParkingMap({
           cameraPosition={initial}
           properties={{ isMyLocationEnabled: hasLocation }}
           uiSettings={{ myLocationButtonEnabled: false, togglePitchEnabled: false }}
-          annotations={markers.map((marker) => ({
+          annotations={markers.filter((marker) => bitmaps.has(markerLabel(marker))).map((marker) => ({
             id: marker.id,
             coordinates: marker.coordinates,
+            icon: bitmaps.get(markerLabel(marker)) ?? undefined,
             backgroundColor: markerColor,
-            textColor: '#ffffff',
-            text: markerLabel(marker),
-            title: markerTitle(marker),
+            textColor: '#00000000',
+            // A title would be drawn under the circle. VoiceOver reads this invisible text instead,
+            // and it is short because taps on it count as taps on the marker.
+            text: marker.kind === 'spot' ? `№${marker.number}` : `Мест: ${marker.count}`,
           }))}
           onCameraMove={cameraChanged}
           onMapClick={({ coordinates }) => selectLegacyAppleMarker(coordinates)}
@@ -154,7 +159,7 @@ export function NativeParkingMap({
             coordinates: marker.coordinates,
             title: markerTitle(marker),
             showCallout: false,
-            icon: bitmaps[markerLabel(marker)],
+            icon: bitmaps.get(markerLabel(marker)) ?? undefined,
             anchor: { x: 0.5, y: 0.5 },
           }))}
           onCameraMove={onCameraMove}

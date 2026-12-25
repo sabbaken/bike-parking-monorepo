@@ -7,12 +7,15 @@ interface PillButtonProps {
   onPress: () => void;
   icon?: ImageSource;
   secondary?: boolean;
+  // A secondary button that takes something away.
+  danger?: boolean;
   disabled?: boolean;
 }
 
-export function PillButton({ label, onPress, icon, secondary = false, disabled = false }: PillButtonProps) {
+export function PillButton({ label, onPress, icon, secondary = false, danger = false, disabled = false }: PillButtonProps) {
   const palette = usePalette();
-  const color = secondary ? palette.text : palette.background;
+  const quiet = secondary || danger;
+  const color = danger ? palette.danger : quiet ? palette.text : palette.background;
   return (
     <Pressable
       accessibilityRole="button"
@@ -22,7 +25,7 @@ export function PillButton({ label, onPress, icon, secondary = false, disabled =
       style={({ pressed }) => [
         styles.button,
         icon && styles.withIcon,
-        { backgroundColor: secondary ? palette.border : palette.text, opacity: disabled ? 0.5 : pressed ? 0.8 : 1 },
+        { backgroundColor: quiet ? palette.border : palette.text, opacity: disabled ? 0.5 : pressed ? 0.8 : 1 },
       ]}
     >
       {icon && <Image source={icon} tintColor={color} style={styles.icon} />}
