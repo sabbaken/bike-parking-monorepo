@@ -41,11 +41,26 @@ function Navigator() {
           headerShown: false,
           statusBarStyle: Platform.OS === 'ios' ? 'auto' : undefined,
         }} />
-        <Stack.Screen name="add-parking" options={{ presentation: 'formSheet', title: 'Новая парковка', sheetAllowedDetents: [0.85, 1], sheetGrabberVisible: true }} />
-        <Stack.Screen name="parking-camera" options={{ presentation: 'fullScreenModal', title: 'Камера' }} />
+        <Stack.Screen name="add-parking" options={{
+          // An Android sheet can't keep an unsaved draft: a swipe removes it before the form asks for a confirmation.
+          presentation: Platform.OS === 'ios' ? 'formSheet' : 'modal',
+          headerShown: false,
+          sheetAllowedDetents: [1],
+          sheetGrabberVisible: true,
+        }} />
+        <Stack.Screen name="parking-camera" options={{
+          presentation: 'fullScreenModal',
+          headerShown: false,
+          contentStyle: { backgroundColor: welcomeBackground },
+          statusBarStyle: Platform.OS === 'ios' ? 'light' : undefined,
+        }} />
         <Stack.Screen name="moderation/index" options={{ title: 'Модерация' }} />
         <Stack.Screen name="moderation/[id]" options={{ title: 'Проверка заявки' }} />
-        <Stack.Screen name="select-position" options={{ presentation: 'fullScreenModal', title: 'Место парковки' }} />
+        <Stack.Screen name="select-position" options={{
+          presentation: 'fullScreenModal',
+          headerShown: false,
+          statusBarStyle: Platform.OS === 'ios' ? 'auto' : undefined,
+        }} />
       </Stack.Protected>
       <Stack.Protected guard={!onboarded}>
         <Stack.Screen name="onboarding" options={{ headerShown: false, gestureEnabled: false, contentStyle: { backgroundColor: welcomeBackground } }} />

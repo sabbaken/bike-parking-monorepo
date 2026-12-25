@@ -148,7 +148,7 @@ export function NativeParkingMap({
           style={styles.map}
           cameraPosition={initial}
           properties={{ isMyLocationEnabled: hasLocation }}
-          uiSettings={{ myLocationButtonEnabled: false, mapToolbarEnabled: false, tiltGesturesEnabled: false, rotationGesturesEnabled: false }}
+          uiSettings={{ myLocationButtonEnabled: false, mapToolbarEnabled: false, zoomControlsEnabled: false, tiltGesturesEnabled: false, rotationGesturesEnabled: false }}
           markers={markers.map((marker) => ({
             id: marker.id,
             coordinates: marker.coordinates,

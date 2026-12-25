@@ -1,19 +1,21 @@
 import { submissionLimits } from '@bike-parking/contracts';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { File } from 'expo-file-system';
+import { Image } from 'expo-image';
 import { router, useIsFocused, useLocalSearchParams } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useState } from 'react';
-import { Alert, AppState, Button, Image, Linking, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Alert, AppState, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useDispatch, useSelector } from 'react-redux';
+import { maxFontScale, WelcomeButton, welcomeBackground } from '../features/auth/welcome-layout';
 import { deleteDraftPhoto } from '../features/submissions/draft-files';
-import { usePalette } from '../lib/appearance';
 import { confirmPhoto, type DraftPhoto } from '../state/parking-draft';
 import { store, type RootState } from '../state/store';
 
 export default function ParkingCameraScreen() {
   const focused = useIsFocused();
-  const palette = usePalette();
+  const insets = useSafeAreaInsets();
   const draftKey = useSelector((state: RootState) => state.parkingDraft?.key);
   const dispatch = useDispatch();
   const { replace: index } = useLocalSearchParams<{ replace?: string }>();
@@ -92,43 +94,80 @@ export default function ParkingCameraScreen() {
 
   if (!draftKey || !permission?.granted) {
     return (
-      <SafeAreaView style={styles.permission}>
-        <Text style={{ color: palette.text }}>
+      <View style={[styles.screen, styles.permission, { paddingTop: insets.top, paddingBottom: insets.bottom + 28 }]}>
+        <StatusBar style="light" />
+        <Text maxFontSizeMultiplier={maxFontScale} style={styles.message}>
           {draftKey ? 'Доступ к камере нужен, чтобы сделать снимок парковки.' : 'Откройте камеру из черновика парковки.'}
         </Text>
         {!!draftKey && !!permission && (
-          <Button title={permission.canAskAgain ? 'Разрешить доступ' : 'Открыть настройки'} onPress={() => {
+          <WelcomeButton label={permission.canAskAgain ? 'Разрешить доступ' : 'Открыть настройки'} onPress={() => {
             const action = permission.canAskAgain ? requestPermission : Linking.openSettings;
             void action().catch(() => Alert.alert('Не удалось открыть настройки камеры'));
           }} />
         )}
-        <Button title="Назад" onPress={() => router.back()} />
-      </SafeAreaView>
+        <BarButton label="Отмена" onPress={() => router.back()} />
+      </View>
     );
   }
 
   return (
-    <View style={styles.screen}>
-      {photo ? (
-        <Image accessibilityLabel="Сделанный снимок" source={{ uri: photo.uri }} style={styles.screen} resizeMode="contain" />
-      ) : focused && active && (
-        <CameraView ref={camera} style={styles.screen} onCameraReady={() => setReady(true)}
-          onMountError={() => Alert.alert('Не удалось открыть камеру')} />
-      )}
-      <SafeAreaView edges={['bottom']} style={[styles.actions, { backgroundColor: palette.background }]}>
+    <View style={[styles.screen, { paddingTop: insets.top }]}>
+      <StatusBar style="light" />
+      <View style={styles.preview}>
+        {photo ? (
+          <Image accessible accessibilityLabel="Сделанный снимок" source={photo.uri} cachePolicy="none" contentFit="contain" style={styles.preview} />
+        ) : focused && active && (
+          <CameraView ref={camera} style={styles.preview} onCameraReady={() => setReady(true)}
+            onMountError={() => Alert.alert('Не удалось открыть камеру')} />
+        )}
+      </View>
+      <View style={[styles.bar, { marginBottom: insets.bottom }]}>
         {photo ? (
           <>
-            <Button title="Переснять" onPress={retake} />
-            <Button title="Использовать фото" onPress={confirm} />
+            <BarButton label="Переснять" onPress={retake} />
+            <BarButton label="Использовать фото" wraps onPress={confirm} />
           </>
-        ) : <Button title="Снять" disabled={!ready || capturing} onPress={() => void capture()} />}
-      </SafeAreaView>
+        ) : (
+          <>
+            <BarButton label="Отмена" onPress={() => router.back()} />
+            <View pointerEvents="box-none" style={styles.shutterArea}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Сделать снимок"
+                accessibilityState={{ disabled: !ready || capturing, busy: capturing }}
+                disabled={!ready || capturing}
+                onPress={() => void capture()}
+                style={({ pressed }) => [styles.shutter, { opacity: !ready || capturing ? 0.5 : pressed ? 0.8 : 1 }]}
+              >
+                <View style={styles.shutterFill} />
+              </Pressable>
+            </View>
+          </>
+        )}
+      </View>
     </View>
   );
 }
 
+function BarButton({ label, wraps = false, onPress }: { label: string; wraps?: boolean; onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="button" hitSlop={8} onPress={onPress} style={({ pressed }) => [styles.barButton, wraps && styles.wraps, pressed && styles.pressed]}>
+      <Text maxFontSizeMultiplier={1.4} style={styles.barLabel}>{label}</Text>
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: '#0b0b0b' },
-  permission: { flex: 1, justifyContent: 'center', padding: 24, gap: 12 },
-  actions: { padding: 12, flexDirection: 'row', justifyContent: 'space-around' },
+  screen: { flex: 1, backgroundColor: welcomeBackground },
+  permission: { justifyContent: 'center', paddingHorizontal: 32, gap: 20 },
+  message: { color: '#fff', fontSize: 17, lineHeight: 24, textAlign: 'center' },
+  preview: { flex: 1 },
+  bar: { minHeight: 120, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 16, paddingHorizontal: 32 },
+  wraps: { flexShrink: 1 },
+  barButton: { minHeight: 44, justifyContent: 'center' },
+  pressed: { opacity: 0.6 },
+  barLabel: { color: '#fff', fontSize: 16, fontWeight: '600', letterSpacing: 0.3, textAlign: 'center' },
+  shutterArea: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
+  shutter: { width: 68, height: 68, borderRadius: 34, borderWidth: 3, borderColor: '#fff', alignItems: 'center', justifyContent: 'center' },
+  shutterFill: { width: 58, height: 58, borderRadius: 29, backgroundColor: '#fff' },
 });

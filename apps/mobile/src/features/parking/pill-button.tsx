@@ -1,0 +1,39 @@
+import { Image, type ImageSource } from 'expo-image';
+import { Pressable, StyleSheet, Text } from 'react-native';
+import { usePalette } from '../../lib/appearance';
+
+interface PillButtonProps {
+  label: string;
+  onPress: () => void;
+  icon?: ImageSource;
+  secondary?: boolean;
+  disabled?: boolean;
+}
+
+export function PillButton({ label, onPress, icon, secondary = false, disabled = false }: PillButtonProps) {
+  const palette = usePalette();
+  const color = secondary ? palette.text : palette.background;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ disabled }}
+      disabled={disabled}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.button,
+        icon && styles.withIcon,
+        { backgroundColor: secondary ? palette.border : palette.text, opacity: disabled ? 0.5 : pressed ? 0.8 : 1 },
+      ]}
+    >
+      {icon && <Image source={icon} tintColor={color} style={styles.icon} />}
+      <Text maxFontSizeMultiplier={2} style={[styles.label, { color }]}>{label}</Text>
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  button: { minHeight: 50, borderRadius: 25, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20, paddingVertical: 10 },
+  withIcon: { paddingHorizontal: 52 },
+  icon: { position: 'absolute', left: 20, width: 24, height: 24 },
+  label: { fontSize: 16, fontWeight: '600', letterSpacing: 0.3, textAlign: 'center' },
+});

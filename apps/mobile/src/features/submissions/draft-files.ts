@@ -14,13 +14,7 @@ export function deleteDraftPhoto(photo: DraftPhoto) {
 export function parkingForm(payload: CreateParking, photos: DraftPhoto[]) {
   const form = new FormData();
   form.append('payload', JSON.stringify(payload));
-  for (const [index, photo] of photos.entries()) {
-    // The React Native multipart bridge consumes URI parts directly from disk.
-    form.append('photos', {
-      uri: photo.uri,
-      name: `parking-${index + 1}.jpg`,
-      type: 'image/jpeg',
-    } as unknown as Blob);
-  }
+  // Expo's fetch reads files by itself and rejects React Native's { uri, name, type } parts.
+  for (const { uri } of photos) form.append('photos', new File(uri) as Blob);
   return form;
 }

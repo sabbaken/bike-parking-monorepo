@@ -1,5 +1,6 @@
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import { usePalette } from '../../lib/appearance';
+import { PillButton } from './pill-button';
 
 interface LoadErrorProps {
   message: string;
@@ -11,13 +12,7 @@ export function LoadError({ message, onRetry }: LoadErrorProps) {
   return (
     <View style={styles.container}>
       <Text maxFontSizeMultiplier={2} style={[styles.message, { color: palette.secondary }]}>{message}</Text>
-      <Pressable
-        accessibilityRole="button"
-        onPress={onRetry}
-        style={({ pressed }) => [styles.button, { backgroundColor: palette.text, opacity: pressed ? 0.8 : 1 }]}
-      >
-        <Text maxFontSizeMultiplier={2} style={[styles.label, { color: palette.background }]}>Повторить</Text>
-      </Pressable>
+      <PillButton label="Повторить" onPress={onRetry} />
     </View>
   );
 }
@@ -25,6 +20,4 @@ export function LoadError({ message, onRetry }: LoadErrorProps) {
 const styles = StyleSheet.create({
   container: { alignSelf: 'stretch', gap: 16, paddingHorizontal: 16 },
   message: { fontSize: 16, textAlign: 'center' },
-  button: { minHeight: 50, borderRadius: 25, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 20, paddingVertical: 10 },
-  label: { fontSize: 16, fontWeight: '600', letterSpacing: 0.3, textAlign: 'center' },
 });
