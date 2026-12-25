@@ -233,7 +233,7 @@ export default function AddParkingScreen() {
             onPress={() => void submit()} />
         ),
       }} />
-      <ScrollView contentContainerStyle={styles.body}>
+      <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={styles.body}>
         {receipt ? (
           <>
             <Text accessibilityRole="header" style={[styles.title, { color: palette.text }]}>Заявка отправлена</Text>

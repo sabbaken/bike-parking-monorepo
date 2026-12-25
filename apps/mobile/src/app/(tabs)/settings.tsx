@@ -2,7 +2,7 @@ import { router } from 'expo-router';
 import { Alert, Button, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { isActiveAdmin } from '../../features/moderation/access';
-import { LegalLinks } from '../../features/auth/sign-in-options';
+import { LegalLinks } from '../../features/auth/legal-links';
 import { usePalette } from '../../lib/appearance';
 import { authClient } from '../../lib/auth-client';
 

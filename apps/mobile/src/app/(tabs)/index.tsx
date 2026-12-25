@@ -1,6 +1,7 @@
 import type { MapMarker } from '@bike-parking/contracts';
 import { mapQueryOptions } from '@bike-parking/queries';
 import { useQuery } from '@tanstack/react-query';
+import { Image } from 'expo-image';
 import * as Location from 'expo-location';
 import { router, useIsFocused } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
@@ -14,6 +15,9 @@ import { usePalette } from '../../lib/appearance';
 import { authClient } from '../../lib/auth-client';
 import { requestLocation, showLocationUnavailable } from '../../lib/location';
 import { saveRegion, type RootState } from '../../state/store';
+
+// Keeps the map provider's logo and legal link visible between the button and the tab bar.
+const attributionGap = 32;
 
 export default function MapScreen() {
   const initialStoredRegion = useSelector((state: RootState) => state.settings.lastRegion);
@@ -30,6 +34,8 @@ export default function MapScreen() {
   const focused = useIsFocused();
   const palette = usePalette();
   const insets = useSafeAreaInsets();
+  // On iOS the screen extends beneath the tab bar and the tab's insets include it. On Android NativeTabs already pads the content.
+  const tabBarInset = Platform.OS === 'ios' ? insets.bottom : 0;
   const map = useQuery(mapQueryOptions(apiUrl, viewport));
   const session = authClient.useSession();
 
@@ -143,19 +149,22 @@ export default function MapScreen() {
           <Text style={{ color: palette.text }}>Не удалось обновить карту. Повторить</Text>
         </Pressable>
       )}
-      <View style={styles.actions} pointerEvents="box-none">
+      <View style={[styles.actions, { bottom: tabBarInset + attributionGap }]} pointerEvents="box-none">
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Моя позиция"
           accessibilityState={{ selected: following, busy: centering }}
           disabled={centering}
           onPress={() => void center()}
-          style={[styles.location, { backgroundColor: following ? '#0758e6' : '#14171b' }]}
+          style={[styles.location, { backgroundColor: following ? '#0758e6' : '#111' }]}
         >
-          <Text style={styles.locationLabel}>➤</Text>
+          <Image source={require('../../../assets/location-arrow.svg')} style={styles.icon} />
         </Pressable>
         <Pressable accessibilityRole="button" onPress={addParking} style={styles.add}>
-          <Text style={styles.addLabel}>＋  Добавить парковку</Text>
+          <View style={styles.addIcon}>
+            <Image source={require('../../../assets/plus.svg')} style={styles.icon} />
+          </View>
+          <Text maxFontSizeMultiplier={2} style={styles.addLabel}>Добавить парковку</Text>
         </Pressable>
       </View>
     </View>
@@ -164,10 +173,11 @@ export default function MapScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  actions: { position: 'absolute', bottom: 18, left: 18, right: 18, gap: 12 },
-  location: { alignSelf: 'flex-end', width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
-  locationLabel: { color: '#fff', fontSize: 24, transform: [{ rotate: '-40deg' }] },
-  add: { backgroundColor: '#14171b', minHeight: 52, borderRadius: 26, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
-  addLabel: { color: '#fff', fontSize: 17, fontWeight: '700' },
+  actions: { position: 'absolute', left: 20, right: 20, gap: 20 },
+  location: { alignSelf: 'flex-end', marginRight: 6, width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  add: { backgroundColor: '#111', minHeight: 50, borderRadius: 25, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 52, paddingVertical: 10 },
+  addIcon: { position: 'absolute', left: 20, top: 0, bottom: 0, justifyContent: 'center' },
+  icon: { width: 20, height: 20 },
+  addLabel: { color: '#fff', fontSize: 16, fontWeight: '600', letterSpacing: 0.3, textAlign: 'center' },
   retry: { position: 'absolute', alignSelf: 'center', padding: 12, borderRadius: 16 },
 });

@@ -2,8 +2,9 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, View } from 'react-native';
+import { ActivityIndicator, Platform, View } from 'react-native';
 import { Provider, useSelector } from 'react-redux';
+import { welcomeBackground } from '../features/auth/welcome-layout';
 import { initializeSettings, type RootState, store } from '../state/store';
 import { usePalette } from '../lib/appearance';
 
@@ -20,7 +21,13 @@ function Navigator() {
     }}>
       <Stack.Protected guard={onboarded}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen name="sign-in" options={{ presentation: 'formSheet', title: 'Вход', sheetAllowedDetents: [0.65, 1], sheetGrabberVisible: true }} />
+        <Stack.Screen name="sign-in" options={{
+          presentation: 'fullScreenModal',
+          headerShown: false,
+          contentStyle: { backgroundColor: welcomeBackground },
+          // An iOS modal ignores <StatusBar>. On Android this option would outlive the screen.
+          statusBarStyle: Platform.OS === 'ios' ? 'light' : undefined,
+        }} />
         <Stack.Screen name="parking/[id]" options={{ presentation: 'formSheet', headerShown: false, sheetAllowedDetents: [0.5, 0.9], sheetGrabberVisible: true }} />
         <Stack.Screen name="gallery/[id]" options={{ presentation: 'fullScreenModal', headerShown: false }} />
         <Stack.Screen name="add-parking" options={{ presentation: 'formSheet', title: 'Новая парковка', sheetAllowedDetents: [0.85, 1], sheetGrabberVisible: true }} />
@@ -30,7 +37,7 @@ function Navigator() {
         <Stack.Screen name="select-position" options={{ presentation: 'fullScreenModal', title: 'Место парковки' }} />
       </Stack.Protected>
       <Stack.Protected guard={!onboarded}>
-        <Stack.Screen name="onboarding" options={{ headerShown: false, gestureEnabled: false }} />
+        <Stack.Screen name="onboarding" options={{ headerShown: false, gestureEnabled: false, contentStyle: { backgroundColor: welcomeBackground } }} />
       </Stack.Protected>
     </Stack>
   );
