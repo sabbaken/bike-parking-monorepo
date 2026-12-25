@@ -6,6 +6,7 @@
     "node": ">=22.22.1"
   },
   "scripts": {
+    "dev": "turbo run dev --filter=@bike-parking/api --filter=@bike-parking/mobile --env-mode=loose",
     "api": "pnpm build:packages && pnpm --filter @bike-parking/api start:dev",
     "mobile": "pnpm --filter @bike-parking/mobile start",
     "ios": "pnpm --filter @bike-parking/mobile ios",
@@ -21,5 +22,8 @@
     "lint": "pnpm -r lint",
     "test": "pnpm build:packages && pnpm -r test",
     "check": "pnpm typecheck && pnpm lint && pnpm test"
+  },
+  "devDependencies": {
+    "turbo": "^2.11.17"
   }
 }

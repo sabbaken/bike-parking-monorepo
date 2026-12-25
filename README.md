@@ -10,8 +10,10 @@ React Native и Expo в `apps/mobile`, NestJS в `apps/api`. Модули API с
 pnpm install --frozen-lockfile
 pnpm infra:up
 pnpm migration:run
-pnpm api
+pnpm dev
 ```
+
+`pnpm dev` запускает API и Metro одновременно в TUI Turborepo; остановить оба процесса можно через Ctrl+C. Для первого запуска на устройстве или эмуляторе отдельно создайте development build командами ниже. Инфраструктуру и миграции эта команда не запускает.
 
 `pnpm stack:up` запускает также API в Docker и применяет миграции при старте контейнера. Если порт `3000` занят, передайте `API_PORT=3319 pnpm stack:up` и укажите соответствующий `EXPO_PUBLIC_API_URL` в приложении. `pnpm infra:down` останавливает сервисы. PostGIS доступен на `127.0.0.1:5432`, API на порту `3000`, локальное S3 на `127.0.0.1:4566`. LocalStack заново создаёт бакеты при создании контейнера. Данные PostgreSQL сохраняются в Docker volume.
 
