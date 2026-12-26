@@ -1,5 +1,6 @@
 import { spotQueryOptions } from '@bike-parking/queries';
 import { useQuery } from '@tanstack/react-query';
+import { GlassView, isLiquidGlassAvailable } from 'expo-glass-effect';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
@@ -8,6 +9,7 @@ import { LoadError } from '../../features/parking/load-error';
 import { apiUrl } from '../../lib/api-url';
 import { usePalette } from '../../lib/appearance';
 
+const glass = isLiquidGlassAvailable();
 const sideInset = 16;
 const photoGap = 10;
 
@@ -36,14 +38,10 @@ export default function SpotScreen() {
         <Text maxFontSizeMultiplier={2} accessibilityRole="header" style={[styles.title, { color: palette.text }]}>
           {data ? data.title ?? `Парковка №${data.number}` : 'Парковка'}
         </Text>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Закрыть"
-          hitSlop={7}
-          onPress={() => router.back()}
-          style={[styles.close, { backgroundColor: palette.surface }]}
-        >
-          <Image source={require('../../../assets/close.svg')} tintColor={palette.text} style={styles.closeIcon} />
+        <Pressable accessibilityRole="button" accessibilityLabel="Закрыть" hitSlop={7} onPress={() => router.back()}>
+          <GlassView isInteractive style={[styles.close, glass ? styles.glass : { backgroundColor: palette.surface }]}>
+            <Image source={require('../../../assets/close.svg')} tintColor={palette.text} style={styles.closeIcon} />
+          </GlassView>
         </Pressable>
       </View>
       {data && (
@@ -84,6 +82,7 @@ const styles = StyleSheet.create({
   heading: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingLeft: 20, paddingRight: sideInset },
   title: { flex: 1, fontSize: 23, lineHeight: 30, fontWeight: '700' },
   close: { width: 30, height: 30, borderRadius: 15, justifyContent: 'center', alignItems: 'center' },
+  glass: { width: 44, height: 44, borderRadius: 22, marginTop: -7 },
   closeIcon: { width: 14, height: 14 },
   details: { gap: 2, marginTop: -8, paddingHorizontal: 20 },
   detail: { fontSize: 15 },

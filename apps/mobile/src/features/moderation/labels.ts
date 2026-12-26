@@ -1,3 +1,5 @@
+import type { PhotoDecision, SpotDecision } from '@bike-parking/contracts';
+
 const reasonLabels: Record<string, string> = {
   new_submission: 'Новая парковка',
   possible_duplicate: 'Возможный дубликат',
@@ -17,3 +19,10 @@ export const actionLabels = {
   rejectPhoto: 'Отклонить фото',
   hide: 'Скрыть фото',
 };
+
+export type Decision = { kind: 'spot'; action: SpotDecision['action']; id: string; revision: number }
+  | { kind: 'photo'; action: PhotoDecision['action']; id: string; revision: number };
+
+export function decisionLabel({ kind, action }: Pick<Decision, 'kind' | 'action'>) {
+  return action === 'reject' ? actionLabels[kind === 'spot' ? 'rejectSpot' : 'rejectPhoto'] : actionLabels[action];
+}

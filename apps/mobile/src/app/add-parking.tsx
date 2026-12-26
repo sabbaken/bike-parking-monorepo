@@ -18,13 +18,13 @@ import { Image } from 'expo-image';
 import * as Location from 'expo-location';
 import { router, usePreventRemove } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, AppState, Platform, Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
+import { ActivityIndicator, Alert, AppState, Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useDispatch, useSelector } from 'react-redux';
 import { PillButton } from '../features/parking/pill-button';
 import { deleteDraftPhoto, parkingForm } from '../features/submissions/draft-files';
-import { FormHeader } from '../features/submissions/form-header';
 import { ParkingPinMap } from '../features/submissions/parking-pin-map';
+import { ScreenHeader } from '../features/submissions/screen-header';
 import { photoLabels, spotLabels, submissionMessages } from '../features/submissions/submission-labels';
 import { apiUrl } from '../lib/api-url';
 import { usePalette } from '../lib/appearance';
@@ -251,40 +251,36 @@ export default function AddParkingScreen() {
 
   return (
     <View style={styles.screen}>
-      {/* An iOS form sheet lays out a scroll view only below a single native view. */}
-      <View collapsable={false}>
-        <FormHeader
-          title="Новая парковка"
-          // The iOS sheet starts below the status bar and has a grabber at the top.
-          paddingTop={Platform.OS === 'ios' ? 12 : insets.top}
-          left={receipt ? undefined : { label: 'Отмена', disabled: sending, onPress: leave }}
-          right={receipt ? { label: 'Готово', onPress: leave } : {
-            label: 'Отправить',
-            disabled: busy || showNearby || !draft?.coordinates || !draft.photos.length || !userId,
-            busy: sending,
-            onPress: () => void submit(),
-          }}
-        />
-        {/* The map stays out of the scroll view, which would take vertical drags away from it on Android. */}
-        {form && (
-          <View style={[styles.map, { backgroundColor: palette.surface }]} pointerEvents={sending ? 'none' : 'auto'}>
-            {form.coordinates ? (
-              <>
-                <ParkingPinMap key={form.mapRevision} initialPoint={form.coordinates} onPointChange={choose} />
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Развернуть карту"
-                  hitSlop={6}
-                  onPress={() => router.push('/select-position')}
-                  style={styles.expand}
-                >
-                  <Image source={require('../../assets/expand.svg')} style={styles.expandIcon} />
-                </Pressable>
-              </>
-            ) : measuring && <ActivityIndicator accessibilityLabel="Измеряем местоположение" color={palette.secondary} style={styles.screen} />}
-          </View>
-        )}
-      </View>
+      <ScreenHeader
+        title="Новая парковка"
+        cancel={receipt ? undefined : { label: 'Отмена', disabled: sending, onPress: leave }}
+        confirm={receipt ? { label: 'Готово', icon: 'checkmark', onPress: leave } : {
+          label: 'Отправить',
+          icon: 'arrow.up',
+          disabled: busy || showNearby || !draft?.coordinates || !draft.photos.length || !userId,
+          busy: sending,
+          onPress: () => void submit(),
+        }}
+      />
+      {/* The map stays out of the scroll view, which would take vertical drags away from it on Android. */}
+      {form && (
+        <View style={[styles.map, { backgroundColor: palette.surface }]} pointerEvents={sending ? 'none' : 'auto'}>
+          {form.coordinates ? (
+            <>
+              <ParkingPinMap key={form.mapRevision} initialPoint={form.coordinates} onPointChange={choose} />
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Развернуть карту"
+                hitSlop={6}
+                onPress={() => router.push('/select-position')}
+                style={styles.expand}
+              >
+                <Image source={require('../../assets/expand.svg')} style={styles.expandIcon} />
+              </Pressable>
+            </>
+          ) : measuring && <ActivityIndicator accessibilityLabel="Измеряем местоположение" color={palette.secondary} style={styles.screen} />}
+        </View>
+      )}
       <ScrollView
         ref={scroll}
         alwaysBounceVertical={false}

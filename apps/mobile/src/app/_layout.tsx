@@ -1,8 +1,8 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { Stack } from 'expo-router';
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
-import { ActivityIndicator, Platform, View } from 'react-native';
+import { ActivityIndicator, Platform, useColorScheme, View } from 'react-native';
 import { Provider, useSelector } from 'react-redux';
 import { welcomeBackground } from '../features/auth/welcome-layout';
 import { initializeSettings, type RootState, store } from '../state/store';
@@ -13,6 +13,12 @@ const queryClient = new QueryClient();
 function Navigator() {
   const onboarded = useSelector((state: RootState) => state.settings.onboardingCompleted);
   const palette = usePalette();
+  // On Android these screens draw the header themselves.
+  const nativeHeader = {
+    headerShown: Platform.OS === 'ios',
+    headerShadowVisible: false,
+    headerTitleStyle: { color: palette.text },
+  };
   return (
     <Stack screenOptions={{
       contentStyle: { backgroundColor: palette.background },
@@ -38,15 +44,13 @@ function Navigator() {
         }} />
         <Stack.Screen name="gallery/[id]" options={{
           presentation: 'fullScreenModal',
-          headerShown: false,
+          ...nativeHeader,
           statusBarStyle: Platform.OS === 'ios' ? 'auto' : undefined,
         }} />
         <Stack.Screen name="add-parking" options={{
-          // An Android sheet can't keep an unsaved draft: a swipe removes it before the form asks for a confirmation.
-          presentation: Platform.OS === 'ios' ? 'formSheet' : 'modal',
-          headerShown: false,
-          sheetAllowedDetents: [1],
-          sheetGrabberVisible: true,
+          // A swipe on an Android form sheet removes an unsaved draft before the form asks for a confirmation.
+          presentation: 'modal',
+          ...nativeHeader,
         }} />
         <Stack.Screen name="parking-camera" options={{
           presentation: 'fullScreenModal',
@@ -56,9 +60,16 @@ function Navigator() {
         }} />
         <Stack.Screen name="moderation/index" options={{ title: 'Модерация' }} />
         <Stack.Screen name="moderation/[id]" options={{ title: 'Проверка заявки' }} />
+        {['moderation/decision', 'moderation/photo'].map((name) => (
+          <Stack.Screen key={name} name={name} options={{
+            presentation: 'fullScreenModal',
+            ...nativeHeader,
+            statusBarStyle: Platform.OS === 'ios' ? 'auto' : undefined,
+          }} />
+        ))}
         <Stack.Screen name="select-position" options={{
           presentation: 'fullScreenModal',
-          headerShown: false,
+          ...nativeHeader,
           statusBarStyle: Platform.OS === 'ios' ? 'auto' : undefined,
         }} />
       </Stack.Protected>
@@ -72,6 +83,7 @@ function Navigator() {
 export default function RootLayout() {
   const [ready, setReady] = useState(false);
   const palette = usePalette();
+  const theme = useColorScheme() === 'dark' ? DarkTheme : DefaultTheme;
   useEffect(() => { void initializeSettings().then(() => setReady(true)); }, []);
   if (!ready) return <View style={{ flex: 1, backgroundColor: palette.background, justifyContent: 'center' }}><ActivityIndicator /></View>;
 
@@ -79,7 +91,10 @@ export default function RootLayout() {
     <Provider store={store}>
       <QueryClientProvider client={queryClient}>
         <StatusBar style="auto" />
-        <Navigator />
+        {/* The tabs take their background from the navigation theme, which is always light by default. */}
+        <ThemeProvider value={{ ...theme, colors: { ...theme.colors, background: palette.background } }}>
+          <Navigator />
+        </ThemeProvider>
       </QueryClientProvider>
     </Provider>
   );

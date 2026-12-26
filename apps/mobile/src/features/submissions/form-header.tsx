@@ -1,7 +1,7 @@
 import { ActivityIndicator, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { usePalette } from '../../lib/appearance';
 
-interface HeaderAction {
+export interface HeaderAction {
   label: string;
   onPress: () => void;
   disabled?: boolean;

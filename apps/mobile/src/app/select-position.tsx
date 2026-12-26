@@ -6,8 +6,8 @@ import { AccessibilityInfo, Alert, Pressable, StyleSheet, Text, View } from 'rea
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useDispatch, useSelector } from 'react-redux';
 import type { NativeMapRef } from '../features/map/native-map';
-import { FormHeader } from '../features/submissions/form-header';
 import { ParkingPinMap, pinZoom } from '../features/submissions/parking-pin-map';
+import { ScreenHeader } from '../features/submissions/screen-header';
 import { usePalette } from '../lib/appearance';
 import { measurePosition, requestLocation, showLocationUnavailable } from '../lib/location';
 import { choosePoint, recordPosition } from '../state/parking-draft';
@@ -53,11 +53,10 @@ export default function SelectPositionScreen() {
 
   return (
     <View style={styles.screen}>
-      <FormHeader
+      <ScreenHeader
         title="Место парковки"
-        paddingTop={insets.top}
-        left={{ label: 'Отмена', onPress: () => router.back() }}
-        right={{ label: 'Готово', disabled: !point || tooFar, onPress: finish }}
+        cancel={{ label: 'Отмена', onPress: () => router.back() }}
+        confirm={{ label: 'Готово', icon: 'checkmark', disabled: !point || tooFar, onPress: finish }}
       />
       <View style={styles.hint}>
         <Text maxFontSizeMultiplier={2} accessibilityLiveRegion="polite" style={[styles.hintText, { color: palette.text }]}>

@@ -4,9 +4,10 @@ import { useQuery } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, FlatList, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LoadError } from '../../features/parking/load-error';
+import { ScreenHeader } from '../../features/submissions/screen-header';
 import { apiUrl } from '../../lib/api-url';
 import { usePalette } from '../../lib/appearance';
 
@@ -31,6 +32,7 @@ export default function GalleryScreen() {
 function GalleryHeader({ label }: { label: string }) {
   const palette = usePalette();
   const insets = useSafeAreaInsets();
+  if (Platform.OS === 'ios') return <ScreenHeader title={label} cancel={{ label: 'Закрыть', onPress: () => router.back() }} />;
   return (
     <View style={[styles.header, { paddingTop: insets.top, backgroundColor: palette.background, borderBottomColor: palette.border }]}>
       <Pressable accessibilityRole="button" accessibilityLabel="Назад" onPress={() => router.back()} style={styles.back}>
