@@ -8,13 +8,20 @@ export type PhotoStatus = z.infer<typeof photoStatusSchema>;
 
 const longitude = z.coerce.number().min(-180).max(180);
 const latitude = z.coerce.number().min(-90).max(90);
+// In degrees per side. The app requests parkings from zoom 10, where even a tablet shows less than this.
+const maxMapSpan = 2;
 export const mapViewportSchema = z.object({
   west: longitude,
   south: latitude,
   east: longitude,
   north: latitude,
   zoom: z.coerce.number().int().min(0).max(22),
-}).refine(({ south, north }) => south <= north, { message: 'Invalid latitude bounds' });
+}).refine(({ south, north }) => south <= north, { message: 'Invalid latitude bounds' })
+  .refine(({ west, south, east, north }) => {
+    // The area crosses the 180th meridian when west is greater than east.
+    const width = west <= east ? east - west : east - west + 360;
+    return width <= maxMapSpan && north - south <= maxMapSpan;
+  }, { message: 'Requested area is too large' });
 export type MapViewport = z.infer<typeof mapViewportSchema>;
 
 const parkingSummarySchema = z.object({

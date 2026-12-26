@@ -1,6 +1,7 @@
-import type { MapMarker } from '@bike-parking/contracts';
+import type { Coordinates, MapMarker } from '@bike-parking/contracts';
 import { mapQueryOptions } from '@bike-parking/queries';
 import { useQuery } from '@tanstack/react-query';
+import { GlassView, isLiquidGlassAvailable } from 'expo-glass-effect';
 import { Image } from 'expo-image';
 import * as Location from 'expo-location';
 import { router, useIsFocused } from 'expo-router';
@@ -19,6 +20,20 @@ import { saveRegion, type RootState } from '../../state/store';
 
 // Keeps the map provider's logo and legal link visible between the button and the tab bar.
 const attributionGap = 32;
+// Roughly a whole city on the screen. Parkings are not requested or shown when the map is zoomed out further.
+const minParkingZoom = 10;
+const glass = isLiquidGlassAvailable();
+
+// While the map follows the user: where the camera was sent and what zoom the user has chosen.
+interface Follow {
+  target: Coordinates;
+  position: Coordinates;
+  zoom: number;
+  reportedZoom?: number;
+  movedAt: number;
+}
+const animationTime = 1000;
+const touchPause = 2000;
 
 export default function MapScreen() {
   const lastRegion = useSelector((state: RootState) => state.settings.lastRegion);
@@ -30,6 +45,9 @@ export default function MapScreen() {
   const [centering, setCentering] = useState(false);
   const mapRef = useRef<NativeMapRef>(null);
   const gestureVersion = useRef(0);
+  const follow = useRef<Follow | null>(null);
+  const followCheck = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const touchedAt = useRef(0);
   const initialLocationUsed = useRef(lastRegion !== null);
   const settled = useRef<ReturnType<typeof setTimeout> | null>(null);
   const dispatch = useDispatch();
@@ -38,14 +56,18 @@ export default function MapScreen() {
   const insets = useSafeAreaInsets();
   // On iOS the screen extends beneath the tab bar and the tab's insets include it. On Android NativeTabs already pads the content.
   const tabBarInset = Platform.OS === 'ios' ? insets.bottom : 0;
-  const map = useQuery(mapQueryOptions(apiUrl, viewport));
+  const zoomedOut = viewport.zoom < minParkingZoom;
+  const map = useQuery({ ...mapQueryOptions(apiUrl, viewport), enabled: !zoomedOut });
   const session = authClient.useSession();
 
   useEffect(() => {
     async function readPermission() {
       const current = await Location.getForegroundPermissionsAsync().catch(() => undefined);
       setHasLocation(current?.granted ?? false);
-      if (!current?.granted) setFollowing(false);
+      if (!current?.granted) {
+        follow.current = null;
+        setFollowing(false);
+      }
     }
     void readPermission();
     const subscription = AppState.addEventListener('change', (state) => {
@@ -71,21 +93,71 @@ export default function MapScreen() {
     if (!following || !focused || !hasLocation) return;
     let removed = false;
     let watcher: Location.LocationSubscription | undefined;
-    void Location.watchPositionAsync({ accuracy: Location.Accuracy.Balanced, distanceInterval: 8 }, ({ coords }) => {
-      if (!removed) mapRef.current?.moveTo(coords, 16);
+    void Location.watchPositionAsync({ accuracy: Location.Accuracy.High, distanceInterval: 5 }, ({ coords }) => {
+      const current = follow.current;
+      if (removed || !current) return;
+      current.position = coords;
+      // Don't pull the map out from under the user's fingers.
+      if (Date.now() - touchedAt.current < touchPause) return;
+      if (followCheck.current) clearTimeout(followCheck.current);
+      current.target = coords;
+      current.movedAt = Date.now();
+      mapRef.current?.moveTo(coords, current.zoom);
     }).then((active) => {
       if (removed) active.remove();
       else watcher = active;
-    }).catch(() => { if (!removed) setFollowing(false); });
+    }).catch(() => {
+      if (removed) return;
+      follow.current = null;
+      setFollowing(false);
+    });
     return () => { removed = true; watcher?.remove(); };
   }, [following, focused, hasLocation]);
 
-  useEffect(() => () => { if (settled.current) clearTimeout(settled.current); }, []);
+  useEffect(() => () => {
+    if (settled.current) clearTimeout(settled.current);
+    if (followCheck.current) clearTimeout(followCheck.current);
+  }, []);
+
+  function stopFollowing() {
+    follow.current = null;
+    setFollowing(false);
+  }
+
+  // Native maps don't reliably pass touches to JS, so the resting camera tells what the user did:
+  // a new zoom keeps the focus, a shifted center with the same zoom removes it.
+  function checkFollow(event: CameraChange) {
+    const current = follow.current;
+    const { latitude, longitude } = event.coordinates;
+    if (!current || latitude === undefined || longitude === undefined) return;
+    const shifted = Math.abs(latitude - current.target.latitude) > event.latitudeDelta * 0.05
+      || Math.abs(longitude - current.target.longitude) > event.longitudeDelta * 0.05;
+    // Nothing is reported after the button press if the camera was already in place.
+    const zoomed = Math.abs(current.reportedZoom === undefined
+      ? cameraZoom(event) - current.zoom
+      : event.zoom - current.reportedZoom) > 0.05;
+    if (shifted && !zoomed) return stopFollowing();
+    current.reportedZoom = event.zoom;
+    if (!zoomed) return;
+    current.zoom = cameraZoom(event);
+    // A pinch zooms around the fingers and shifts the center.
+    if (shifted) {
+      current.target = current.position;
+      current.movedAt = Date.now();
+      mapRef.current?.moveTo(current.position, current.zoom);
+    }
+  }
 
   function onCameraMove(event: CameraChange) {
     const next = toViewport(event);
     const { latitude, longitude } = event.coordinates;
     if (!next || latitude === undefined || longitude === undefined) return;
+    if (follow.current) {
+      if (followCheck.current) clearTimeout(followCheck.current);
+      // Our own animation also reports the camera on its way to the target.
+      const animationLeft = follow.current.movedAt + animationTime - Date.now();
+      followCheck.current = setTimeout(() => checkFollow(event), Math.max(Platform.OS === 'android' ? 350 : 0, animationLeft));
+    }
     if (settled.current) clearTimeout(settled.current);
     const publish = () => {
       const region = { coordinates: { latitude, longitude }, zoom: cameraZoom(event) };
@@ -106,6 +178,8 @@ export default function MapScreen() {
       const last = await Location.getLastKnownPositionAsync({ maxAge: 60_000 });
       const { coords } = last ?? await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
       if (gestureVersion.current !== version) return;
+      if (followCheck.current) clearTimeout(followCheck.current);
+      follow.current = { target: coords, position: coords, zoom: 16, movedAt: Date.now() };
       mapRef.current?.moveTo(coords, 16);
       setFollowing(true);
       AccessibilityInfo.announceForAccessibility('Показана ваша позиция');
@@ -118,12 +192,12 @@ export default function MapScreen() {
 
   function onGesture() {
     gestureVersion.current++;
-    if (following) setFollowing(false);
+    touchedAt.current = Date.now();
   }
 
   function openMarker(marker: MapMarker) {
     if (marker.kind === 'spot') return router.push({ pathname: '/parking/[id]', params: { id: marker.id } });
-    setFollowing(false);
+    stopFollowing();
     mapRef.current?.moveTo(marker.coordinates, Math.min(22, (lastRegion ?? initial).zoom + 2));
   }
 
@@ -136,17 +210,23 @@ export default function MapScreen() {
   }
 
   return (
-    <View style={styles.screen}>
+    <View style={styles.screen} onTouchStart={() => { touchedAt.current = Date.now(); }}>
       <NativeParkingMap
         ref={mapRef}
         initial={initial}
-        markers={map.data?.markers}
+        markers={zoomedOut ? undefined : map.data?.markers}
         onMarkerPress={openMarker}
         onCameraMove={onCameraMove}
         onGesture={onGesture}
         hasLocation={hasLocation}
       />
-      {toast ? <Toast message={toast} top={insets.top + 6} /> : map.isError && (
+      {toast ? <Toast message={toast} top={insets.top + 6} /> : zoomedOut ? (
+        <View pointerEvents="none" style={[styles.hintPlace, { top: insets.top + 6 }]}>
+          <GlassView style={[styles.hint, !glass && { backgroundColor: palette.background }]}>
+            <Text maxFontSizeMultiplier={2} style={[styles.hintText, { color: palette.text }]}>Приблизьте карту, чтобы увидеть парковки</Text>
+          </GlassView>
+        </View>
+      ) : map.isError && (
         <Pressable accessibilityRole="button" onPress={() => void map.refetch()} style={[styles.retry, { top: insets.top + 6, backgroundColor: palette.background }]}>
           <Text style={{ color: palette.text }}>Не удалось обновить карту. Повторить</Text>
         </Pressable>
@@ -181,5 +261,8 @@ const styles = StyleSheet.create({
   addIcon: { position: 'absolute', left: 20, top: 0, bottom: 0, justifyContent: 'center' },
   icon: { width: 20, height: 20 },
   addLabel: { color: '#fff', fontSize: 16, fontWeight: '600', letterSpacing: 0.3, textAlign: 'center' },
+  hintPlace: { position: 'absolute', left: 20, right: 20, alignItems: 'center' },
+  hint: { borderRadius: 22, paddingHorizontal: 18, paddingVertical: 12 },
+  hintText: { fontSize: 15, fontWeight: '600', textAlign: 'center' },
   retry: { position: 'absolute', alignSelf: 'center', padding: 12, borderRadius: 16 },
 });
