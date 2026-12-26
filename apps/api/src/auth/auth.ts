@@ -38,7 +38,7 @@ async function revokeApple(user: { id: string }): Promise<void> {
 }
 
 export const auth = betterAuth({
-  appName: 'Велопарковки',
+  appName: 'Bike Parking Map',
   database: authDatabase,
   baseURL: process.env.BETTER_AUTH_URL ?? 'http://localhost:3000',
   secret: process.env.BETTER_AUTH_SECRET,

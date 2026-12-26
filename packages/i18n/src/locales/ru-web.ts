@@ -1,0 +1,55 @@
+/** Strings of the website. Kept out of `ru.ts` so that they do not get into the mobile bundle. */
+export const web = {
+  brand: 'Bike Parking Map',
+  language: {
+    change: 'Сменить язык',
+    search: 'Поиск языков',
+    empty: 'Язык не найден',
+  },
+  layout: {
+    title: 'Bike Parking Map: общая карта велопарковок',
+    description: 'Найдите, где оставить велосипед, и добавьте на общую карту парковки, которых на ней ещё нет.',
+    mainNav: 'Основная навигация',
+    footerNav: 'Навигация внизу страницы',
+    support: 'Поддержка',
+  },
+  home: {
+    headline: 'Найдите, где оставить велосипед',
+    description: 'Общая карта велопарковок. Её пополняют сами велосипедисты.',
+    appStore: 'Загрузить в App Store',
+    googlePlay: 'Скачать в Google Play',
+    previewLabel: 'Иллюстрация карточки парковки',
+    previewSpot: 'Парковка №128',
+    previewDistance: '350 м',
+    previewSource: 'Источник: OpenStreetMap',
+    previewRoute: 'Маршрут',
+    stepsHeading: 'Как это работает',
+    steps: [
+      { title: 'Найдите парковку', details: 'Откройте карту и посмотрите, какие велопарковки есть рядом. Аккаунт для этого не нужен.' },
+      { title: 'Постройте маршрут', details: 'Посмотрите фото места, если они есть, и откройте маршрут в привычных картах.' },
+      { title: 'Добавьте новое место', details: 'Поставьте маркер и сфотографируйте стойку. После проверки парковку увидят все.' },
+    ],
+    downloadHeading: 'Парковка найдётся',
+    downloadDescription: 'Скачайте приложение для iOS или Android.',
+    comingSoon: 'Скоро в App Store и Google Play.',
+  },
+  screenshots: {
+    title: 'Скриншоты',
+    carousel: 'карусель',
+    enlarge: 'Увеличить',
+    previous: 'Предыдущий скриншот',
+    next: 'Следующий скриншот',
+    close: 'Закрыть просмотр скриншотов',
+    instructions: 'Листайте скриншоты клавишами со стрелками. Escape закрывает просмотр.',
+    map: 'Карта велопарковок',
+    spot: 'Карточка парковки',
+    add: 'Добавление парковки',
+  },
+  contact: {
+    title: 'Контакты',
+    description: 'Если у вас есть вопросы, отзывы или жалоба на парковку или фото, напишите нам.',
+  },
+  // Link names only: the documents are in English in `apps/web/content`.
+  privacy: { title: 'Политика приватности' },
+  terms: { title: 'Условия использования' },
+} as const;

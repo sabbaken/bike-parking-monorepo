@@ -3,6 +3,7 @@
 .github
 **/node_modules
 **/dist
+**/.next
 **/coverage
 **/.expo
 **/.env
