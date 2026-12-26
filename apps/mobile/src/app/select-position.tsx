@@ -1,4 +1,3 @@
-import { distanceMeters, submissionLimits } from '@bike-parking/contracts';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useRef, useState } from 'react';
@@ -8,9 +7,10 @@ import { useDispatch, useSelector } from 'react-redux';
 import type { NativeMapRef } from '../features/map/native-map';
 import { ParkingPinMap, pinZoom } from '../features/submissions/parking-pin-map';
 import { ScreenHeader } from '../features/submissions/screen-header';
+import { lowAccuracyMessage } from '../features/submissions/submission-labels';
 import { usePalette } from '../lib/appearance';
 import { measurePosition, requestLocation, showLocationUnavailable } from '../lib/location';
-import { choosePoint, recordPosition } from '../state/parking-draft';
+import { choosePoint, isInaccurate, recordPosition } from '../state/parking-draft';
 import type { RootState } from '../state/store';
 
 export default function SelectPositionScreen() {
@@ -20,14 +20,15 @@ export default function SelectPositionScreen() {
   const [centering, setCentering] = useState(false);
   const map = useRef<NativeMapRef>(null);
   const gestureVersion = useRef(0);
+  // The marker stands at the measured position until the next gesture.
+  const centered = useRef(false);
   const dispatch = useDispatch();
   const palette = usePalette();
   const insets = useSafeAreaInsets();
-  const tooFar = !!point && !!draft?.position && distanceMeters(point, draft.position) > submissionLimits.offsetMeters;
 
   function finish() {
     if (!point) return;
-    dispatch(choosePoint({ coordinates: point, recenter: true }));
+    dispatch(choosePoint({ coordinates: point, moved: !centered.current, recenter: true }));
     router.back();
   }
 
@@ -41,6 +42,7 @@ export default function SelectPositionScreen() {
       dispatch(recordPosition({ key: draft.key, position }));
       if (gestureVersion.current !== version) return;
       const { latitude, longitude } = position;
+      centered.current = true;
       map.current?.moveTo({ latitude, longitude }, pinZoom);
       setPoint({ latitude, longitude });
       AccessibilityInfo.announceForAccessibility('Маркер перенесён к вашей позиции');
@@ -56,11 +58,11 @@ export default function SelectPositionScreen() {
       <ScreenHeader
         title="Место парковки"
         cancel={{ label: 'Отмена', onPress: () => router.back() }}
-        confirm={{ label: 'Готово', icon: 'checkmark', disabled: !point || tooFar, onPress: finish }}
+        confirm={{ label: 'Готово', icon: 'checkmark', disabled: !point, onPress: finish }}
       />
       <View style={styles.hint}>
         <Text maxFontSizeMultiplier={2} accessibilityLiveRegion="polite" style={[styles.hintText, { color: palette.text }]}>
-          {tooFar ? 'Переместите маркер в пределах 75 м от измеренной позиции.' : 'Двигайте карту, чтобы поставить маркер.'}
+          {isInaccurate(draft?.position) ? lowAccuracyMessage : 'Двигайте карту, чтобы поставить маркер.'}
         </Text>
       </View>
       {initialPoint && (
@@ -69,7 +71,10 @@ export default function SelectPositionScreen() {
             ref={map}
             initialPoint={initialPoint}
             onPointChange={setPoint}
-            onGesture={() => { gestureVersion.current++; }}
+            onGesture={() => {
+              gestureVersion.current++;
+              centered.current = false;
+            }}
             bottomInset={insets.bottom}
           />
           <Pressable

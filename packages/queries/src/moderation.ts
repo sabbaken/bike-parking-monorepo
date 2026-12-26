@@ -1,4 +1,5 @@
 import {
+  authorProfileSchema,
   moderationDecisionResponseSchema,
   moderationQueueSchema,
   moderationReviewSchema,
@@ -6,6 +7,7 @@ import {
   type ModerationKind,
   type PhotoDecision,
   type SpotDecision,
+  type UserStatus,
 } from '@bike-parking/contracts';
 import { infiniteQueryOptions, mutationOptions, queryOptions } from '@tanstack/react-query';
 import { fetchApi } from './api';
@@ -14,20 +16,24 @@ type SessionHeaders = () => Promise<HeadersInit | undefined>;
 
 export const moderationKeys = {
   all: ['moderation'] as const,
-  queue: (baseUrl: string, userId: string, kind: ModerationKind, filter: ModerationFilter) =>
-    ['moderation', 'queue', baseUrl, userId, kind, filter] as const,
+  queue: (baseUrl: string, userId: string, kind: ModerationKind, filter: ModerationFilter, author?: string) =>
+    ['moderation', 'queue', baseUrl, userId, kind, filter, author] as const,
+  author: (baseUrl: string, userId: string, id: string) =>
+    ['moderation', 'author', baseUrl, userId, id] as const,
   review: (baseUrl: string, userId: string, id: string) =>
     ['moderation', 'review', baseUrl, userId, id] as const,
 };
 
 export function moderationQueueOptions(
   baseUrl: string, userId: string, kind: ModerationKind, filter: ModerationFilter, sessionHeaders: SessionHeaders,
+  author?: string,
 ) {
   return infiniteQueryOptions({
-    queryKey: moderationKeys.queue(baseUrl, userId, kind, filter),
+    queryKey: moderationKeys.queue(baseUrl, userId, kind, filter, author),
     initialPageParam: null as string | null,
     queryFn: async ({ pageParam, signal }) => {
       const params = new URLSearchParams({ kind, filter });
+      if (author) params.set('author', author);
       if (pageParam) params.set('before', pageParam);
       return fetchApi(baseUrl, '/moderation/queue?' + params, moderationQueueSchema, {
         headers: await sessionHeaders(),
@@ -47,6 +53,31 @@ export function moderationReviewOptions(baseUrl: string, userId: string, id: str
       signal,
     }),
     retry: false,
+  });
+}
+
+export function authorProfileOptions(baseUrl: string, userId: string, id: string, sessionHeaders: SessionHeaders) {
+  return queryOptions({
+    queryKey: moderationKeys.author(baseUrl, userId, id),
+    queryFn: async ({ signal }) => fetchApi(baseUrl, `/moderation/user/${encodeURIComponent(id)}`, authorProfileSchema, {
+      headers: await sessionHeaders(),
+      signal,
+    }),
+    retry: false,
+  });
+}
+
+export function userStatusMutationOptions(baseUrl: string, sessionHeaders: SessionHeaders) {
+  return mutationOptions({
+    mutationFn: async ({ id, status }: { id: string; status: UserStatus }) => {
+      const headers = new Headers(await sessionHeaders());
+      headers.set('Content-Type', 'application/json');
+      return fetchApi(baseUrl, `/moderation/user/${encodeURIComponent(id)}/status`, authorProfileSchema, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ status }),
+      });
+    },
   });
 }
 

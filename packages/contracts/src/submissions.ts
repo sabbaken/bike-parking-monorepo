@@ -5,8 +5,8 @@ import { photoStatusSchema, spotStatusSchema } from './parking';
 export const submissionLimits = {
   positionAgeMs: 60_000,
   clockSkewMs: 5_000,
+  // With a worse accuracy the author has to place the marker by hand.
   accuracyMeters: 50,
-  offsetMeters: 75,
   duplicateRadiusMeters: 35,
   photos: 3,
   photoBytes: 12 * 1024 * 1024,
@@ -30,8 +30,6 @@ export const submissionError = {
   invalidInput: 'INVALID_INPUT',
   accountInactive: 'ACCOUNT_INACTIVE',
   stalePosition: 'POSITION_STALE',
-  inaccuratePosition: 'POSITION_INACCURATE',
-  offsetTooFar: 'POSITION_TOO_FAR',
   duplicate: 'NEARBY_PARKING',
   photoRequired: 'PHOTO_REQUIRED',
   tooManyPhotos: 'TOO_MANY_PHOTOS',
@@ -55,11 +53,9 @@ export function distanceMeters(a: Coordinates, b: Coordinates) {
   return 12_742_017.6 * Math.asin(Math.sqrt(Math.min(1, chord)));
 }
 
-export function positionError(position: PositionMeasurement, target: Coordinates, at = Date.now()) {
+export function positionError(position: PositionMeasurement, at = Date.now()) {
   const age = at - position.measuredAt;
   if (age > submissionLimits.positionAgeMs || age < -submissionLimits.clockSkewMs) return submissionError.stalePosition;
-  if (position.accuracy > submissionLimits.accuracyMeters) return submissionError.inaccuratePosition;
-  if (distanceMeters(position, target) > submissionLimits.offsetMeters) return submissionError.offsetTooFar;
 }
 
 export const nearbyParkingSchema = z.object({

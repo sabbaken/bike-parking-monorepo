@@ -65,6 +65,7 @@ export class ModerationReadService {
     kind: ModerationKind,
     filter: ModerationFilter,
     before: string | null,
+    author: string | null,
   ) {
     const query =
       kind === 'spot'
@@ -72,6 +73,7 @@ export class ModerationReadService {
          FROM parking_spots s LEFT JOIN "user" u ON u.id = s.author_id
          WHERE ($1::boolean OR s.status = 'pending') AND ($2::uuid IS NULL OR (s.created_at, s.id) <
            (SELECT c.created_at, c.id FROM parking_spots c WHERE c.id = $2))
+           AND ($4::uuid IS NULL OR s.author_id = $4)
          ORDER BY s.created_at DESC, s.id DESC LIMIT $3`
         : `SELECT p.id, p.status, p.created_at, p.moderation_revision AS revision, ${queueColumns}
          FROM parking_photos p JOIN parking_spots s ON s.id = p.spot_id
@@ -79,11 +81,13 @@ export class ModerationReadService {
          WHERE ($1::boolean OR (p.status = 'pending' AND s.status IN ('pending', 'published')))
          AND ($2::uuid IS NULL OR (p.created_at, p.id) <
            (SELECT c.created_at, c.id FROM parking_photos c WHERE c.id = $2))
+           AND ($4::uuid IS NULL OR p.author_id = $4)
          ORDER BY p.created_at DESC, p.id DESC LIMIT $3`;
     const rows: QueueRow[] = await this.db.query(query, [
       filter === 'all',
       before,
       moderationPageSize + 1,
+      author,
     ]);
     return {
       items: rows
@@ -97,17 +101,31 @@ export class ModerationReadService {
   }
 
   async review(id: string): Promise<ModerationReview> {
-    const [row]: (QueueRow & { status: ModerationReview['spot']['status'] })[] =
-      await this.db.query(
-        `SELECT s.id, s.status, s.created_at, s.moderation_revision AS revision, ${queueColumns}
+    const [row]: (QueueRow & {
+      status: ModerationReview['spot']['status'];
+      author_id: string | null;
+      original: Coordinates | null;
+      submitted: ModerationReview['spot']['submittedPosition'];
+    })[] = await this.db.query(
+      `SELECT s.id, s.status, s.created_at, s.moderation_revision AS revision, s.author_id, ${queueColumns},
+         (SELECT a.previous->'coordinates' FROM moderation_actions a
+          WHERE a.spot_id = s.id AND a.action = 'edit_coordinates'
+          ORDER BY a.created_at, a.id LIMIT 1) AS original,
+         CASE WHEN s.submitted_position IS NOT NULL THEN json_build_object(
+           'latitude', ST_Y(s.submitted_position), 'longitude', ST_X(s.submitted_position),
+           'accuracy', s.submitted_accuracy) END AS submitted
        FROM parking_spots s LEFT JOIN "user" u ON u.id = s.author_id WHERE s.id = $1`,
-        [id],
-      );
+      [id],
+    );
     if (!row) throw new NotFoundException({ code: 'NOT_FOUND' });
+    const item = toQueueItem(row);
     const spot = {
-      ...toQueueItem(row),
+      ...item,
       status: row.status,
       revision: row.revision,
+      authorId: row.author_id,
+      originalCoordinates: row.original ?? item.coordinates,
+      submittedPosition: row.submitted,
     };
     const [photos, nearby, history] = await Promise.all([
       this.db.query<ModerationReview['photos']>(
@@ -123,7 +141,7 @@ export class ModerationReadService {
           createdAt: Date;
         })[]
       >(
-        `SELECT id, moderator_nickname AS moderator, action, reason,
+        `SELECT id, moderator_nickname AS moderator, action,
            CASE WHEN photo_id IS NULL THEN 'spot' ELSE 'photo' END AS kind,
            coalesce(photo_id, spot_id) AS "targetId", created_at AS "createdAt"
          FROM moderation_actions WHERE spot_id = $1 ORDER BY created_at DESC, id DESC LIMIT 50`,

@@ -5,9 +5,12 @@ import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { isActiveAdmin } from '../../features/moderation/access';
 import { LoadError } from '../../features/parking/load-error';
+import { PillButton } from '../../features/parking/pill-button';
 import { apiUrl } from '../../lib/api-url';
 import { usePalette } from '../../lib/appearance';
+import { authClient } from '../../lib/auth-client';
 
 const glass = isLiquidGlassAvailable();
 const sideInset = 16;
@@ -16,6 +19,7 @@ const photoGap = 10;
 export default function SpotScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const spot = useQuery(spotQueryOptions(apiUrl, id));
+  const admin = isActiveAdmin(authClient.useSession().data?.user);
   const palette = usePalette();
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
@@ -72,6 +76,17 @@ export default function SpotScreen() {
           ))}
         </ScrollView>
       ))}
+      {data && admin && (
+        <View style={styles.edit}>
+          {/* The editor takes the place of the sheet, so that going back leads to the map. */}
+          <PillButton
+            label="Редактировать парковку"
+            icon={require('../../../assets/pencil.svg')}
+            secondary
+            onPress={() => router.replace({ pathname: '/moderation/[id]', params: { id } })}
+          />
+        </View>
+      )}
     </ScrollView>
   );
 }
@@ -87,6 +102,7 @@ const styles = StyleSheet.create({
   details: { gap: 2, marginTop: -8, paddingHorizontal: 20 },
   detail: { fontSize: 15 },
   empty: { fontSize: 16, paddingHorizontal: 20, paddingVertical: 12 },
+  edit: { paddingHorizontal: sideInset },
   photos: { gap: photoGap, paddingHorizontal: sideInset },
   loading: { flexDirection: 'row', overflow: 'hidden' },
   photo: { aspectRatio: 4 / 5, borderRadius: 12 },

@@ -3,6 +3,7 @@ import {
   moderationKindSchema,
   photoDecisionSchema,
   spotDecisionSchema,
+  userStatusRequestSchema,
 } from '@bike-parking/contracts';
 import {
   BadRequestException,
@@ -22,6 +23,7 @@ import type { BikeParkingSession } from '../auth/auth';
 import { AdminGuard } from './admin.guard';
 import { ModerationDecisionsService } from './moderation-decisions.service';
 import { ModerationReadService } from './moderation-read.service';
+import { ModerationUsersService } from './moderation-users.service';
 
 function invalid() {
   return new BadRequestException({ code: 'INVALID_INPUT' });
@@ -33,6 +35,7 @@ export class ModerationController {
   constructor(
     private readonly read: ModerationReadService,
     private readonly decide: ModerationDecisionsService,
+    private readonly users: ModerationUsersService,
   ) {}
 
   @Header('Cache-Control', 'private, no-store')
@@ -41,11 +44,32 @@ export class ModerationController {
     @Query('kind') kind: unknown,
     @Query('filter') filter: unknown,
     @Query('before', new ParseUUIDPipe({ optional: true })) before?: string,
+    @Query('author', new ParseUUIDPipe({ optional: true })) author?: string,
   ) {
     const kindResult = moderationKindSchema.safeParse(kind ?? 'spot');
     const filterResult = moderationFilterSchema.safeParse(filter ?? 'pending');
     if (!kindResult.success || !filterResult.success) throw invalid();
-    return this.read.queue(kindResult.data, filterResult.data, before ?? null);
+    return this.read.queue(
+      kindResult.data,
+      filterResult.data,
+      before ?? null,
+      author ?? null,
+    );
+  }
+
+  @Header('Cache-Control', 'private, no-store')
+  @Get('user/:id')
+  user(@Param('id', ParseUUIDPipe) id: string) {
+    return this.users.profile(id);
+  }
+
+  @Header('Cache-Control', 'private, no-store')
+  @Post('user/:id/status')
+  @HttpCode(200)
+  userStatus(@Param('id', ParseUUIDPipe) id: string, @Body() body: unknown) {
+    const request = userStatusRequestSchema.safeParse(body);
+    if (!request.success) throw invalid();
+    return this.users.setStatus(id, request.data.status);
   }
 
   @Header('Cache-Control', 'private, no-store')

@@ -1,19 +1,25 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { configureStore, createSlice, type PayloadAction } from '@reduxjs/toolkit';
 import type { Coordinates } from '@bike-parking/contracts';
+import { Appearance } from 'react-native';
 import { parkingDraftReducer } from './parking-draft';
+import { toastReducer } from './toast';
 
 export interface MapRegion {
   coordinates: Coordinates;
   zoom: number;
 }
 
+// 'auto' follows the system.
+export type Theme = 'auto' | 'light' | 'dark';
+
 interface Settings {
+  theme: Theme;
   onboardingCompleted: boolean;
   lastRegion: MapRegion | null;
 }
 
-const initialState: Settings = { onboardingCompleted: false, lastRegion: null };
+const initialState: Settings = { theme: 'auto', onboardingCompleted: false, lastRegion: null };
 const settings = createSlice({
   name: 'settings',
   initialState,
@@ -24,14 +30,17 @@ const settings = createSlice({
     completeOnboarding(state) {
       state.onboardingCompleted = true;
     },
+    setTheme(state, action: PayloadAction<Theme>) {
+      state.theme = action.payload;
+    },
     saveRegion(state, action: PayloadAction<MapRegion>) {
       state.lastRegion = action.payload;
     },
   },
 });
 
-export const { completeOnboarding, saveRegion } = settings.actions;
-export const store = configureStore({ reducer: { settings: settings.reducer, parkingDraft: parkingDraftReducer } });
+export const { completeOnboarding, saveRegion, setTheme } = settings.actions;
+export const store = configureStore({ reducer: { settings: settings.reducer, parkingDraft: parkingDraftReducer, toast: toastReducer } });
 export type RootState = ReturnType<typeof store.getState>;
 export type AppDispatch = typeof store.dispatch;
 
@@ -49,10 +58,12 @@ export function initializeSettings() {
       }
     }
     let previous = store.getState().settings;
+    Appearance.setColorScheme(previous.theme);
     let pending = Promise.resolve();
     store.subscribe(() => {
       const current = store.getState().settings;
       if (current === previous) return;
+      if (current.theme !== previous.theme) Appearance.setColorScheme(current.theme);
       previous = current;
       pending = pending.then(() => AsyncStorage.setItem(settingsKey, JSON.stringify(current))).catch(() => {});
     });

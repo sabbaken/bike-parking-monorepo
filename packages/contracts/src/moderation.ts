@@ -11,17 +11,16 @@ export const moderationPageSize = 25;
 
 const revision = z.number().int().nonnegative();
 const decision = {
-  reason: z.string().trim().min(2).max(500),
   expectedRevision: revision,
 };
 export const spotDecisionSchema = z.discriminatedUnion('action', [
-  z.object({ ...decision, action: z.enum(['publish', 'reject', 'archive']) }),
+  z.object({ ...decision, action: z.enum(['publish', 'reject', 'archive', 'restore', 'reopen']) }),
   z.object({ ...decision, action: z.literal('edit_coordinates'), coordinates: coordinatesSchema }),
 ]);
 export type SpotDecision = z.infer<typeof spotDecisionSchema>;
 export const photoDecisionSchema = z.object({
   ...decision,
-  action: z.enum(['approve', 'reject', 'hide']),
+  action: z.enum(['approve', 'reject', 'hide', 'restore', 'reopen']),
 });
 export type PhotoDecision = z.infer<typeof photoDecisionSchema>;
 
@@ -53,7 +52,16 @@ const reviewPhotoSchema = z.object({
   public: z.boolean(),
 });
 export const moderationReviewSchema = z.object({
-  spot: z.object({ ...summary, status: spotStatusSchema, revision }),
+  spot: z.object({
+    ...summary,
+    status: spotStatusSchema,
+    revision,
+    authorId: z.string().uuid().nullable(),
+    // Where the author put the parking, before any moderator moved it.
+    originalCoordinates: coordinatesSchema,
+    // Where the author was. Older spots have no record.
+    submittedPosition: coordinatesSchema.extend({ accuracy: z.number().nonnegative() }).nullable(),
+  }),
   photos: z.array(reviewPhotoSchema),
   nearby: z.array(nearbyParkingSchema),
   history: z.array(z.object({
@@ -62,9 +70,31 @@ export const moderationReviewSchema = z.object({
     kind: moderationKindSchema,
     targetId: z.string().uuid(),
     action: z.string(),
-    reason: z.string(),
     createdAt: z.string().datetime(),
   })),
 });
 export type ModerationReview = z.infer<typeof moderationReviewSchema>;
+
+const contributionSchema = z.object({
+  total: z.number().int().nonnegative(),
+  pending: z.number().int().nonnegative(),
+  // Published or approved now. An archived parking and a hidden photo don't count.
+  accepted: z.number().int().nonnegative(),
+});
+export type Contribution = z.infer<typeof contributionSchema>;
+export const userStatusSchema = z.enum(['active', 'blocked']);
+export type UserStatus = z.infer<typeof userStatusSchema>;
+export const userStatusRequestSchema = z.object({ status: userStatusSchema });
+export const authorProfileSchema = z.object({
+  id: z.string().uuid(),
+  name: z.string(),
+  nickname: z.string(),
+  image: z.string().nullable(),
+  createdAt: z.string().datetime(),
+  role: z.enum(['member', 'admin']),
+  status: userStatusSchema,
+  spots: contributionSchema,
+  photos: contributionSchema,
+});
+export type AuthorProfile = z.infer<typeof authorProfileSchema>;
 export const moderationDecisionResponseSchema = z.object({ revision });

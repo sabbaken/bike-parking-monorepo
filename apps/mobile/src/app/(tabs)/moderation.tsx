@@ -1,17 +1,14 @@
-import type { ModerationFilter, ModerationKind, ModerationQueueItem } from '@bike-parking/contracts';
+import type { ModerationFilter, ModerationKind } from '@bike-parking/contracts';
 import { moderationQueueOptions } from '@bike-parking/queries';
 import { useInfiniteQuery } from '@tanstack/react-query';
-import { Image } from 'expo-image';
-import { router, useFocusEffect } from 'expo-router';
+import { useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, FlatList, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { isActiveAdmin } from '../../features/moderation/access';
-import { reviewReason } from '../../features/moderation/labels';
+import { QueueCard } from '../../features/moderation/queue-card';
 import { LoadError } from '../../features/parking/load-error';
 import { PillButton } from '../../features/parking/pill-button';
-import { StatusBadge } from '../../features/parking/status-badge';
-import { photoLabels, spotLabels } from '../../features/submissions/submission-labels';
 import { apiUrl } from '../../lib/api-url';
 import { usePalette } from '../../lib/appearance';
 import { authClient, sessionHeaders } from '../../lib/auth-client';
@@ -98,31 +95,6 @@ export default function ModerationQueueScreen() {
   );
 }
 
-function QueueCard({ item }: { item: ModerationQueueItem }) {
-  const palette = usePalette();
-  return (
-    <Pressable
-      accessibilityRole="button"
-      style={({ pressed }) => [styles.card, { backgroundColor: pressed ? palette.border : palette.surface }]}
-      onPress={() => router.push({
-        pathname: '/moderation/[id]',
-        params: { id: item.spotId, ...(item.kind === 'photo' ? { photo: item.id } : {}) },
-      })}
-    >
-      <View style={styles.cardText}>
-        <Text maxFontSizeMultiplier={2} style={[styles.title, { color: palette.text }]}>
-          {item.kind === 'photo' ? 'Фото · ' : ''}Парковка №{item.number}
-        </Text>
-        <Text maxFontSizeMultiplier={2} style={[styles.detail, { color: palette.secondary }]}>
-          {item.author ?? 'Удалённый аккаунт'} · {reviewReason(item.reason)}
-        </Text>
-        <StatusBadge status={item.status} label={item.kind === 'spot' ? spotLabels[item.status] : photoLabels[item.status]} />
-      </View>
-      <Image source={require('../../../assets/chevron-right.svg')} tintColor={palette.secondary} style={styles.chevron} />
-    </Pressable>
-  );
-}
-
 function Choice({ label, selected, onPress }: { label: string; selected: boolean; onPress: () => void }) {
   const palette = usePalette();
   return (
@@ -147,9 +119,4 @@ const styles = StyleSheet.create({
   choice: { minHeight: 44, justifyContent: 'center', paddingHorizontal: 16, paddingVertical: 8, borderRadius: 22 },
   choiceLabel: { fontSize: 15, fontWeight: '600' },
   list: { flexGrow: 1, gap: 12, paddingTop: 4, paddingHorizontal: 16 },
-  card: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16, borderRadius: 16 },
-  cardText: { flex: 1, gap: 6 },
-  title: { fontSize: 17, fontWeight: '600' },
-  detail: { fontSize: 15, lineHeight: 20 },
-  chevron: { width: 16, height: 16 },
 });

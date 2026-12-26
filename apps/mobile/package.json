@@ -6,6 +6,7 @@
     "@better-auth/expo": "^1.7.31",
     "@bike-parking/contracts": "workspace:*",
     "@bike-parking/queries": "workspace:*",
+    "@expo/ui": "~58.2.1",
     "@react-native-async-storage/async-storage": "2.2.0",
     "@reduxjs/toolkit": "^2.11.0",
     "@tanstack/react-query": "^5.90.0",

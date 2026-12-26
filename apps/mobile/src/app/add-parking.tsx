@@ -4,7 +4,6 @@ import {
   submissionError,
   submissionLimits,
   type Coordinates,
-  type OwnParking,
 } from '@bike-parking/contracts';
 import {
   ApiError,
@@ -25,16 +24,16 @@ import { PillButton } from '../features/parking/pill-button';
 import { deleteDraftPhoto, parkingForm } from '../features/submissions/draft-files';
 import { ParkingPinMap } from '../features/submissions/parking-pin-map';
 import { ScreenHeader } from '../features/submissions/screen-header';
-import { photoLabels, spotLabels, submissionMessages } from '../features/submissions/submission-labels';
+import { lowAccuracyMessage, submissionMessages } from '../features/submissions/submission-labels';
 import { apiUrl } from '../lib/api-url';
 import { usePalette } from '../lib/appearance';
 import { authClient, sessionHeaders } from '../lib/auth-client';
 import { measurePosition, requestLocation, showLocationUnavailable } from '../lib/location';
-import { beginDraft, choosePoint, discardDraft, recordPosition, removePhoto } from '../state/parking-draft';
+import { beginDraft, choosePoint, discardDraft, needsManualPoint, recordPosition, removePhoto } from '../state/parking-draft';
 import { store, type RootState } from '../state/store';
+import { showToast } from '../state/toast';
 
 const cameraIcon = require('../../assets/camera-plus.svg');
-const positionErrors: string[] = [submissionError.stalePosition, submissionError.inaccuratePosition, submissionError.offsetTooFar];
 
 interface Notice {
   text: string;
@@ -44,9 +43,8 @@ interface Notice {
   sessionId?: string;
 }
 
-// The form itself reports a marker that is too far, for as long as it stays there.
 function positionNotice(problem: ReturnType<typeof positionError>): Notice | undefined {
-  if (problem && problem !== submissionError.offsetTooFar) return { text: submissionMessages[problem], measure: true };
+  if (problem) return { text: submissionMessages[problem], measure: true };
 }
 
 export default function AddParkingScreen() {
@@ -62,9 +60,10 @@ export default function AddParkingScreen() {
   const [duplicatePoint, setDuplicatePoint] = useState<Coordinates>();
   const [measuring, setMeasuring] = useState(false);
   const [sending, setSending] = useState(false);
-  const [receipt, setReceipt] = useState<OwnParking>();
+  const [closing, setClosing] = useState(false);
   const measurementLock = useRef(false);
   const submissionLock = useRef(false);
+  const submitted = useRef(false);
   const waitingForSettings = useRef(false);
   const scroll = useRef<ScrollViewInstance>(null);
   const openedDraftKey = useRef<string | undefined>(undefined);
@@ -75,8 +74,7 @@ export default function AddParkingScreen() {
   const nearbyOptions = nearbyParkingQueryOptions(apiUrl, userId ?? '', draft?.coordinates ?? null, sessionHeaders);
   const nearby = useQuery({ ...nearbyOptions, enabled: false });
   const create = useMutation(createParkingMutationOptions(apiUrl, sessionHeaders));
-  const tooFar = !!draft?.coordinates && !!draft.position
-    && distanceMeters(draft.coordinates, draft.position) > submissionLimits.offsetMeters;
+  const needsPoint = needsManualPoint(draft);
   const busy = sending || measuring;
 
   const measure = useCallback(async (key: string, requestPermission = true) => {
@@ -98,9 +96,8 @@ export default function AddParkingScreen() {
 
       const position = await measurePosition();
       dispatch(recordPosition({ key, position }));
-      const current = store.getState().parkingDraft;
-      if (current?.key !== key) return;
-      setNotice(positionNotice(positionError(position, current.coordinates ?? position)));
+      if (store.getState().parkingDraft?.key !== key) return;
+      setNotice(positionNotice(positionError(position)));
       return position;
     } catch {
       setNotice({ text: 'Не удалось измерить местоположение. Попробуйте ещё раз.', measure: true });
@@ -111,7 +108,7 @@ export default function AddParkingScreen() {
   }, [dispatch]);
 
   useEffect(() => {
-    if (!userId || receipt) return;
+    if (!userId) return;
     const existing = store.getState().parkingDraft;
     if (existing?.ownerId === userId) {
       openedDraftKey.current = existing.key;
@@ -121,7 +118,7 @@ export default function AddParkingScreen() {
     const key = randomUUID();
     openedDraftKey.current = key;
     dispatch(beginDraft({ ownerId: userId, key }));
-  }, [dispatch, receipt, userId]);
+  }, [dispatch, userId]);
 
   useEffect(() => {
     if (!draftKey || store.getState().parkingDraft?.position) return;
@@ -131,7 +128,8 @@ export default function AddParkingScreen() {
 
   useEffect(() => () => {
     const current = store.getState().parkingDraft;
-    if (current?.key === openedDraftKey.current && current && !current.dirty) dispatch(discardDraft());
+    // A submitted draft stays until here, so that the form doesn't go blank while it closes.
+    if (current?.key === openedDraftKey.current && current && (submitted.current || !current.dirty)) dispatch(discardDraft());
   }, [dispatch]);
 
   useEffect(() => {
@@ -144,7 +142,7 @@ export default function AddParkingScreen() {
     return () => subscription.remove();
   }, [measure, userId]);
 
-  const disablePrevention = usePreventRemove(sending || !!draft?.dirty, ({ repeat }) => {
+  const disablePrevention = usePreventRemove(!closing && (sending || !!draft?.dirty), ({ repeat }) => {
     if (sending) return;
     Alert.alert('Удалить черновик?', 'Выбранная точка и снимки будут удалены.', [
       { text: 'Продолжить редактирование', style: 'cancel' },
@@ -162,24 +160,11 @@ export default function AddParkingScreen() {
     else router.replace('/');
   }
 
-  function showMySpots() {
-    disablePrevention();
-    router.dismissTo('/my-spots');
-  }
-
   function choose(coordinates: Coordinates) {
     if (submissionLock.current || !draft?.coordinates) return;
     if (distanceMeters(draft.coordinates, coordinates) < 0.5) return;
     setDuplicatePoint(undefined);
-    dispatch(choosePoint({ coordinates }));
-  }
-
-  function recenter() {
-    if (!draft?.position) return;
-    const { latitude, longitude } = draft.position;
-    setDuplicatePoint(undefined);
-    setNotice(undefined);
-    dispatch(choosePoint({ coordinates: { latitude, longitude }, recenter: true }));
+    dispatch(choosePoint({ coordinates, moved: true }));
   }
 
   async function submit(allowDuplicate = false) {
@@ -191,11 +176,15 @@ export default function AddParkingScreen() {
     try {
       let position = draft.position;
       const permitted = (await Location.getForegroundPermissionsAsync()).granted;
-      if (!position || positionError(position, coordinates) || !permitted) position = await measure(key) ?? null;
+      if (!position || positionError(position) || !permitted) position = await measure(key) ?? null;
       if (!position) return;
-      const problem = positionError(position, coordinates);
+      const problem = positionError(position);
       if (problem) {
         setNotice(positionNotice(problem));
+        return;
+      }
+      if (needsManualPoint(store.getState().parkingDraft)) {
+        setDuplicatePoint(undefined);
         return;
       }
 
@@ -204,21 +193,25 @@ export default function AddParkingScreen() {
         return;
       }
 
-      if (positionError(position, coordinates)) {
+      if (positionError(position)) {
         position = await measure(key) ?? null;
         if (!position) return;
-        const refreshedProblem = positionError(position, coordinates);
+        const refreshedProblem = positionError(position);
         if (refreshedProblem) {
           setNotice(positionNotice(refreshedProblem));
           return;
         }
+        if (needsManualPoint(store.getState().parkingDraft)) return;
       }
 
-      const data = await create.mutateAsync({ key, form: parkingForm({ coordinates, position, allowDuplicate }, photos) });
-      setReceipt(data);
+      await create.mutateAsync({ key, form: parkingForm({ coordinates, position, allowDuplicate }, photos) });
+      submitted.current = true;
+      setClosing(true);
       photos.forEach(deleteDraftPhoto);
-      dispatch(discardDraft());
       void queryClient.invalidateQueries({ queryKey: parkingKeys.all });
+      dispatch(showToast('Заявка отправлена'));
+      disablePrevention();
+      router.dismissTo('/');
     } catch (error) {
       if (error instanceof ApiError && error.code === submissionError.duplicate) {
         setDuplicatePoint(coordinates);
@@ -231,11 +224,13 @@ export default function AddParkingScreen() {
         text: expired
           ? 'Сессия истекла. Войдите снова, чтобы отправить сохранённый черновик.'
           : message ?? 'Не удалось отправить парковку. Черновик сохранён, можно повторить.',
-        measure: error instanceof ApiError && !!error.code && positionErrors.includes(error.code),
+        measure: error instanceof ApiError && error.code === submissionError.stalePosition,
         sessionId: expired ? sessionId : undefined,
       });
       if (expired) router.push('/sign-in');
     } finally {
+      // The form is closing and must not be sent again.
+      if (submitted.current) return;
       submissionLock.current = false;
       setSending(false);
       // Whatever stopped the submission is explained under the map.
@@ -246,18 +241,18 @@ export default function AddParkingScreen() {
   const card = [styles.card, { backgroundColor: palette.surface }];
   const text = [styles.text, { color: palette.text }];
   const hint = [styles.hint, { color: palette.secondary }];
-  const form = !receipt && userId && draft?.ownerId === userId ? draft : undefined;
-  const canMeasure = !!draft && (tooFar || !draft.position || !!notice?.measure);
+  const form = userId && draft?.ownerId === userId ? draft : undefined;
+  const canMeasure = !!draft && (!draft.position || needsPoint || !!notice?.measure);
 
   return (
     <View style={styles.screen}>
       <ScreenHeader
         title="Новая парковка"
-        cancel={receipt ? undefined : { label: 'Отмена', disabled: sending, onPress: leave }}
-        confirm={receipt ? { label: 'Готово', icon: 'checkmark', onPress: leave } : {
+        cancel={{ label: 'Отмена', disabled: sending, onPress: leave }}
+        confirm={{
           label: 'Отправить',
           icon: 'arrow.up',
-          disabled: busy || showNearby || !draft?.coordinates || !draft.photos.length || !userId,
+          disabled: busy || showNearby || needsPoint || !draft?.coordinates || !draft.photos.length || !userId,
           busy: sending,
           onPress: () => void submit(),
         }}
@@ -287,18 +282,7 @@ export default function AddParkingScreen() {
         contentInsetAdjustmentBehavior="never"
         contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + 16 }]}
       >
-        {receipt ? (
-          <>
-            <View style={card}>
-              <Text maxFontSizeMultiplier={2} accessibilityRole="header" style={[styles.cardTitle, { color: palette.text }]}>Заявка отправлена</Text>
-              <Text maxFontSizeMultiplier={2} style={text}>Место №{receipt.number} · {spotLabels[receipt.status]}</Text>
-              {receipt.photos.map(({ id, status }, index) => (
-                <Text key={id} maxFontSizeMultiplier={2} style={text}>Фото {index + 1} · {photoLabels[status]}</Text>
-              ))}
-            </View>
-            <PillButton label="Открыть «Мои места»" onPress={showMySpots} />
-          </>
-        ) : !userId ? (
+        {!userId ? (
           session.isPending ? <ActivityIndicator color={palette.secondary} /> : (
             <>
               <Text maxFontSizeMultiplier={2} style={[text, styles.centered]}>Войдите, чтобы добавить парковку.</Text>
@@ -308,18 +292,17 @@ export default function AddParkingScreen() {
         ) : form && (
           <>
             {form.coordinates && <Text maxFontSizeMultiplier={2} style={[hint, styles.mapHint]}>Двигайте карту, чтобы поставить маркер на парковку.</Text>}
-            {!sending && !showNearby && (tooFar || !!notice || (canMeasure && !measuring)) && (
+            {!sending && !showNearby && (needsPoint || !!notice || (canMeasure && !measuring)) && (
               <View style={card}>
-                {(tooFar || notice) && (
+                {(notice || needsPoint) && (
                   <Text maxFontSizeMultiplier={2} accessibilityLiveRegion="polite" style={text}>
-                    {tooFar ? submissionMessages[submissionError.offsetTooFar] : notice?.text}
+                    {notice?.text ?? lowAccuracyMessage}
                   </Text>
                 )}
-                {tooFar && <PillButton label="Перенести маркер ко мне" disabled={measuring} onPress={recenter} />}
                 {canMeasure && (
                   <PillButton
                     label={measuring ? 'Измеряем…' : 'Обновить местоположение'}
-                    secondary={tooFar}
+                    secondary={needsPoint}
                     disabled={measuring}
                     onPress={() => void measure(form.key)}
                   />

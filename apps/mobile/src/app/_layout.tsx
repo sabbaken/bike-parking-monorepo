@@ -58,7 +58,8 @@ function Navigator() {
           contentStyle: { backgroundColor: welcomeBackground },
           statusBarStyle: Platform.OS === 'ios' ? 'light' : undefined,
         }} />
-        <Stack.Screen name="moderation/[id]" options={{ title: 'Проверка заявки', headerBackButtonDisplayMode: 'minimal' }} />
+        <Stack.Screen name="moderation/[id]" options={{ title: 'Парковка', headerBackButtonDisplayMode: 'minimal' }} />
+        <Stack.Screen name="moderation/user/[id]" options={{ title: 'Профиль автора', headerBackButtonDisplayMode: 'minimal' }} />
         {['moderation/decision', 'moderation/photo'].map((name) => (
           <Stack.Screen key={name} name={name} options={{
             presentation: 'fullScreenModal',

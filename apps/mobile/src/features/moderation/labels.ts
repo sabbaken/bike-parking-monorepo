@@ -14,15 +14,22 @@ export const actionLabels = {
   publish: 'Опубликовать парковку',
   rejectSpot: 'Отклонить парковку',
   archive: 'Архивировать парковку',
+  restoreSpot: 'Вернуть парковку из архива',
+  reopenSpot: 'Вернуть парковку на проверку',
   edit_coordinates: 'Исправить координаты',
   approve: 'Одобрить фото',
   rejectPhoto: 'Отклонить фото',
   hide: 'Скрыть фото',
+  restorePhoto: 'Вернуть фото',
+  reopenPhoto: 'Вернуть фото на проверку',
 };
 
 export type Decision = { kind: 'spot'; action: SpotDecision['action']; id: string; revision: number }
   | { kind: 'photo'; action: PhotoDecision['action']; id: string; revision: number };
 
 export function decisionLabel({ kind, action }: Pick<Decision, 'kind' | 'action'>) {
-  return action === 'reject' ? actionLabels[kind === 'spot' ? 'rejectSpot' : 'rejectPhoto'] : actionLabels[action];
+  if (action === 'reject') return actionLabels[kind === 'spot' ? 'rejectSpot' : 'rejectPhoto'];
+  if (action === 'restore') return actionLabels[kind === 'spot' ? 'restoreSpot' : 'restorePhoto'];
+  if (action === 'reopen') return actionLabels[kind === 'spot' ? 'reopenSpot' : 'reopenPhoto'];
+  return actionLabels[action];
 }

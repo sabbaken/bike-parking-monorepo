@@ -23,12 +23,16 @@ const spotTransitions = {
   publish: { from: 'pending', to: 'published' },
   reject: { from: 'pending', to: 'rejected' },
   archive: { from: 'published', to: 'archived' },
+  restore: { from: 'archived', to: 'published' },
+  reopen: { from: 'rejected', to: 'pending' },
 } as const;
 
 const photoTransitions = {
   approve: { from: 'pending', to: 'approved' },
   reject: { from: 'pending', to: 'rejected' },
   hide: { from: 'approved', to: 'removed' },
+  restore: { from: 'removed', to: 'approved' },
+  reopen: { from: 'rejected', to: 'pending' },
 } as const;
 
 function stale() {
@@ -61,14 +65,13 @@ async function audit(
   await manager.query(
     `INSERT INTO moderation_actions
       (moderator_id, moderator_nickname, spot_id, photo_id, action, reason, previous, current)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+     VALUES ($1,$2,$3,$4,$5,'',$6,$7)`,
     [
       moderator.id,
       moderator.nickname,
       spotId,
       photoId,
       decision.action,
-      decision.reason,
       previous,
       current,
     ],
@@ -113,14 +116,25 @@ export class ModerationDecisionsService {
         [id, transition.to, revision],
       );
 
-      if (decision.action === 'publish') {
+      const returned =
+        decision.action === 'restore' || decision.action === 'reopen';
+      if (returned) {
+        // Rejected and hidden photos still expire on their own schedule.
+        await manager.query(
+          `DELETE FROM parking_media_jobs j USING parking_photos p
+           WHERE p.id = j.photo_id AND p.spot_id = $1 AND j.kind = 'expire_private'
+             AND p.status IN ('pending', 'approved')`,
+          [id],
+        );
+      }
+      if (decision.action === 'publish' || decision.action === 'restore') {
         await manager.query(
           `INSERT INTO parking_media_jobs (photo_id, kind)
            SELECT id, 'sync_public' FROM parking_photos WHERE spot_id = $1 AND status = 'approved'
            ON CONFLICT (photo_id, kind) DO UPDATE SET run_after = now(), failures = 0`,
           [id],
         );
-      } else {
+      } else if (!returned) {
         await manager.query(
           `UPDATE parking_photos SET public_key = NULL, public_thumbnail_key = NULL
            WHERE spot_id = $1 AND public_key IS NOT NULL`,
@@ -156,16 +170,23 @@ export class ModerationDecisionsService {
       );
       if (!reference) throw new NotFoundException({ code: 'NOT_FOUND' });
       const spot = await lockSpot(manager, reference.spot_id);
-      const [photo]: { status: PhotoStatus; revision: number }[] =
-        await manager.query(
-          'SELECT status, moderation_revision AS revision FROM parking_photos WHERE id = $1 FOR UPDATE',
-          [id],
-        );
+      const [photo]: {
+        status: PhotoStatus;
+        revision: number;
+        expired: boolean;
+      }[] = await manager.query(
+        `SELECT status, moderation_revision AS revision, private_deleted_at IS NOT NULL AS expired
+           FROM parking_photos WHERE id = $1 FOR UPDATE`,
+        [id],
+      );
       if (!photo) throw new NotFoundException({ code: 'NOT_FOUND' });
       const transition = photoTransitions[decision.action];
+      const returned =
+        decision.action === 'restore' || decision.action === 'reopen';
       if (
         photo.revision !== decision.expectedRevision ||
         photo.status !== transition.from ||
+        (photo.expired && (decision.action === 'approve' || returned)) ||
         (spot.status !== 'pending' && spot.status !== 'published')
       )
         throw stale();
@@ -177,7 +198,8 @@ export class ModerationDecisionsService {
       );
       if (
         decision.action === 'hide' ||
-        (decision.action === 'approve' && spot.status === 'published')
+        ((decision.action === 'approve' || decision.action === 'restore') &&
+          spot.status === 'published')
       ) {
         await manager.query(
           `INSERT INTO parking_media_jobs (photo_id, kind) VALUES ($1, 'sync_public')
@@ -185,7 +207,12 @@ export class ModerationDecisionsService {
           [id],
         );
       }
-      if (decision.action !== 'approve') {
+      if (returned) {
+        await manager.query(
+          "DELETE FROM parking_media_jobs WHERE photo_id = $1 AND kind = 'expire_private'",
+          [id],
+        );
+      } else if (decision.action !== 'approve') {
         await manager.query(
           `INSERT INTO parking_media_jobs (photo_id, kind, run_after)
            VALUES ($1, 'expire_private', now() + $2 * interval '1 day')

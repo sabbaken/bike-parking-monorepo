@@ -14,11 +14,11 @@ export const photoLabels: Record<PhotoStatus, string> = {
   removed: 'Скрыто',
 };
 
+export const lowAccuracyMessage = 'Низкая точность GPS. Подвиньте карту и поставьте маркер на парковку вручную.';
+
 export const submissionMessages: Record<string, string> = {
   [submissionError.accountInactive]: 'Аккаунт не может отправлять парковки.',
   [submissionError.stalePosition]: 'Измерение устарело. Обновите местоположение и отправьте снова.',
-  [submissionError.inaccuratePosition]: 'Точность ниже нужной. Попробуйте измерить местоположение на открытом месте.',
-  [submissionError.offsetTooFar]: 'Маркер дальше 75 м от измеренной позиции. Приблизьте его или обновите местоположение.',
   [submissionError.photoRequired]: 'Сделайте хотя бы один снимок.',
   [submissionError.tooManyPhotos]: 'Можно отправить до трёх снимков.',
   [submissionError.uploadTooLarge]: 'Размер одного снимка не должен превышать 12 МиБ. Переснимите фото.',

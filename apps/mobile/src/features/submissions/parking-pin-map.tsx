@@ -2,20 +2,21 @@ import type { Coordinates } from '@bike-parking/contracts';
 import { Image } from 'expo-image';
 import { useState, type Ref } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
-import { NativeParkingMap, type CameraChange, type NativeMapRef } from '../map/native-map';
+import { NativeParkingMap, type CameraChange, type MapPin, type NativeMapRef } from '../map/native-map';
 
 export const pinZoom = 18;
 
 interface Props {
   ref?: Ref<NativeMapRef>;
   initialPoint: Coordinates;
+  pins?: MapPin[];
   onPointChange: (coordinates: Coordinates) => void;
   onGesture?: () => void;
   // How much of the map lies in the bottom safe area.
   bottomInset?: number;
 }
 
-export function ParkingPinMap({ ref, initialPoint, onPointChange, onGesture, bottomInset = 0 }: Props) {
+export function ParkingPinMap({ ref, initialPoint, pins, onPointChange, onGesture, bottomInset = 0 }: Props) {
   const [initial] = useState({ coordinates: initialPoint, zoom: pinZoom });
 
   // MapKit centers its camera in the safe area, Google Maps in the whole view.
@@ -27,7 +28,7 @@ export function ParkingPinMap({ ref, initialPoint, onPointChange, onGesture, bot
 
   return (
     <View style={styles.map}>
-      <NativeParkingMap ref={ref} initial={initial} onCameraMove={onCameraMove} onGesture={onGesture} />
+      <NativeParkingMap ref={ref} initial={initial} pins={pins} onCameraMove={onCameraMove} onGesture={onGesture} />
       <View pointerEvents="none" style={[styles.center, { bottom }]}>
         <Image source={require('../../../assets/map-pin.svg')} style={styles.pin} />
       </View>

@@ -1,5 +1,5 @@
 import { createSlice, type PayloadAction } from '@reduxjs/toolkit';
-import { distanceMeters, type Coordinates, type PositionMeasurement } from '@bike-parking/contracts';
+import { distanceMeters, submissionLimits, type Coordinates, type PositionMeasurement } from '@bike-parking/contracts';
 
 export interface DraftPhoto {
   uri: string;
@@ -10,9 +10,19 @@ export interface ParkingDraft {
   key: string;
   coordinates: Coordinates | null;
   position: PositionMeasurement | null;
+  // The author has placed the marker by hand.
+  moved: boolean;
   photos: DraftPhoto[];
   dirty: boolean;
   mapRevision: number;
+}
+
+export function isInaccurate(position: PositionMeasurement | null | undefined) {
+  return !!position && position.accuracy > submissionLimits.accuracyMeters;
+}
+
+export function needsManualPoint(draft: ParkingDraft | null) {
+  return !!draft && !draft.moved && isInaccurate(draft.position);
 }
 
 const draft = createSlice({
@@ -20,24 +30,28 @@ const draft = createSlice({
   initialState: null as ParkingDraft | null,
   reducers: {
     beginDraft(_state, { payload }: PayloadAction<Pick<ParkingDraft, 'key' | 'ownerId'>>) {
-      return { ...payload, coordinates: null, position: null, photos: [], dirty: false, mapRevision: 0 };
+      return { ...payload, coordinates: null, position: null, moved: false, photos: [], dirty: false, mapRevision: 0 };
     },
     discardDraft() {
       return null;
     },
     recordPosition(state, { payload }: PayloadAction<{ key: string; position: PositionMeasurement | null }>) {
       if (!state || state.key !== payload.key) return;
+      // A better measurement replaces an inaccurate one that nobody has corrected.
+      const improved = needsManualPoint(state) && !!payload.position && !!state.position
+        && payload.position.accuracy < state.position.accuracy;
       state.position = payload.position;
-      if (!state.coordinates && payload.position) {
+      if ((!state.coordinates || improved) && payload.position) {
         const { latitude, longitude } = payload.position;
         state.coordinates = { latitude, longitude };
         state.mapRevision++;
       }
     },
-    choosePoint(state, { payload }: PayloadAction<{ coordinates: Coordinates; recenter?: boolean }>) {
+    choosePoint(state, { payload }: PayloadAction<{ coordinates: Coordinates; moved: boolean; recenter?: boolean }>) {
       if (!state) return;
       if (state.coordinates && distanceMeters(state.coordinates, payload.coordinates) < 0.5) return;
       state.coordinates = payload.coordinates;
+      state.moved = payload.moved;
       state.dirty = true;
       if (payload.recenter) state.mapRevision++;
     },

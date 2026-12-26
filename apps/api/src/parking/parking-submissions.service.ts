@@ -237,7 +237,7 @@ export class ParkingSubmissionsService
     if (!parsed.success)
       throw new BadRequestException({ code: submissionError.invalidInput });
     const { coordinates, position, allowDuplicate } = parsed.data;
-    const validation = positionError(position, coordinates, receivedAt);
+    const validation = positionError(position, receivedAt);
     if (validation) throw new BadRequestException({ code: validation });
 
     const nearby = await this.nearby(coordinates);
@@ -274,9 +274,17 @@ export class ParkingSubmissionsService
       if (!upload)
         throw new ConflictException({ code: submissionError.inProgress });
       const [{ id }]: { id: string }[] = await manager.query(
-        `INSERT INTO parking_spots (author_id, location, moderation_reason)
-         VALUES ($1, ST_SetSRID(ST_Point($2, $3), 4326), $4) RETURNING id`,
-        [authorId, coordinates.longitude, coordinates.latitude, reason],
+        `INSERT INTO parking_spots (author_id, location, moderation_reason, submitted_position, submitted_accuracy)
+         VALUES ($1, ST_SetSRID(ST_Point($2, $3), 4326), $4, ST_SetSRID(ST_Point($5, $6), 4326), $7) RETURNING id`,
+        [
+          authorId,
+          coordinates.longitude,
+          coordinates.latitude,
+          reason,
+          position.longitude,
+          position.latitude,
+          position.accuracy,
+        ],
       );
       for (const { full, thumbnail } of keys) {
         await manager.query(

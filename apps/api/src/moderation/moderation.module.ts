@@ -7,6 +7,7 @@ import { ModerationController } from './moderation.controller';
 import { ModerationDecisionsService } from './moderation-decisions.service';
 import { ModerationMediaService } from './moderation-media.service';
 import { ModerationReadService } from './moderation-read.service';
+import { ModerationUsersService } from './moderation-users.service';
 
 @Module({
   imports: [AuthModule, MediaModule, ParkingModule],
@@ -16,6 +17,7 @@ import { ModerationReadService } from './moderation-read.service';
     ModerationReadService,
     ModerationDecisionsService,
     ModerationMediaService,
+    ModerationUsersService,
   ],
 })
 export class ModerationModule {}

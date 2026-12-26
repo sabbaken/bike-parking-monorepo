@@ -10,6 +10,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useDispatch, useSelector } from 'react-redux';
 import { NativeParkingMap, type CameraChange, type NativeMapRef } from '../../features/map/native-map';
 import { cameraZoom, startRegion, toViewport, viewportForRegion } from '../../features/map/viewport';
+import { Toast } from '../../features/toast';
 import { apiUrl } from '../../lib/api-url';
 import { usePalette } from '../../lib/appearance';
 import { authClient } from '../../lib/auth-client';
@@ -21,6 +22,7 @@ const attributionGap = 32;
 
 export default function MapScreen() {
   const lastRegion = useSelector((state: RootState) => state.settings.lastRegion);
+  const toast = useSelector((state: RootState) => state.toast);
   const [initial] = useState(() => lastRegion ?? startRegion);
   const [viewport, setViewport] = useState(() => viewportForRegion(initial));
   const [hasLocation, setHasLocation] = useState(false);
@@ -144,7 +146,7 @@ export default function MapScreen() {
         onGesture={onGesture}
         hasLocation={hasLocation}
       />
-      {map.isError && (
+      {toast ? <Toast message={toast} top={insets.top + 6} /> : map.isError && (
         <Pressable accessibilityRole="button" onPress={() => void map.refetch()} style={[styles.retry, { top: insets.top + 6, backgroundColor: palette.background }]}>
           <Text style={{ color: palette.text }}>Не удалось обновить карту. Повторить</Text>
         </Pressable>

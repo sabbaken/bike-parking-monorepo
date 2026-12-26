@@ -1,16 +1,50 @@
+import { MenuView } from '@expo/ui/community/menu';
+import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { ActivityIndicator, Alert, Linking, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, Linking, Platform, ScrollView, StyleSheet, Text, useColorScheme, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useDispatch, useSelector } from 'react-redux';
 import { legalLinks } from '../../features/auth/legal-links';
+import { Avatar } from '../../features/avatar';
 import { ListGroup, ListRow } from '../../features/parking/list-group';
 import { LoadError } from '../../features/parking/load-error';
 import { PillButton } from '../../features/parking/pill-button';
 import { usePalette } from '../../lib/appearance';
 import { authClient } from '../../lib/auth-client';
+import { type AppDispatch, type RootState, setTheme, type Theme } from '../../state/store';
+
+const themes: { value: Theme; label: string }[] = [
+  { value: 'auto', label: 'Системная' },
+  { value: 'light', label: 'Светлая' },
+  { value: 'dark', label: 'Тёмная' },
+];
 
 // The server asks for a recent sign-in before it deletes an account.
 const signInAgainCodes = ['SESSION_EXPIRED', 'SESSION_NOT_FRESH', 'UNAUTHORIZED'];
+
+function ThemeRow() {
+  const palette = usePalette();
+  const dispatch = useDispatch<AppDispatch>();
+  const theme = useSelector((state: RootState) => state.settings.theme);
+  const colorScheme = useColorScheme() ?? undefined;
+  const current = themes.find(({ value }) => value === theme)?.label;
+  return (
+    <View style={styles.theme}>
+      <Text maxFontSizeMultiplier={2} style={[styles.themeLabel, { color: palette.text }]}>Тема</Text>
+      <MenuView
+        colorScheme={colorScheme}
+        actions={themes.map(({ value, label }) => ({ id: value, title: label, state: value === theme ? 'on' : 'off' }))}
+        onPressAction={({ nativeEvent }) => dispatch(setTheme(nativeEvent.event as Theme))}
+      >
+        <View accessible accessibilityRole="button" accessibilityLabel={`Тема: ${current}`} style={styles.themeValue}>
+          <Text maxFontSizeMultiplier={2} numberOfLines={1} style={[styles.themeText, { color: palette.secondary }]}>{current}</Text>
+          <Image source={require('../../../assets/chevron-right.svg')} tintColor={palette.secondary} style={styles.themeChevron} />
+        </View>
+      </MenuView>
+    </View>
+  );
+}
 
 export default function SettingsScreen() {
   const session = authClient.useSession();
@@ -71,7 +105,10 @@ export default function SettingsScreen() {
       >
         {user ? (
           <ListGroup title="Аккаунт">
-            <Text maxFontSizeMultiplier={2} style={[styles.name, { color: palette.text }]}>{user.name}</Text>
+            <View style={styles.account}>
+              <Avatar uri={user.image} name={user.name} />
+              <Text maxFontSizeMultiplier={2} style={[styles.name, { color: palette.text }]}>{user.name}</Text>
+            </View>
           </ListGroup>
         ) : session.isPending ? <ActivityIndicator color={palette.secondary} /> : session.error ? (
           <LoadError message="Не удалось загрузить аккаунт" onRetry={() => void session.refetch()} />
@@ -81,6 +118,9 @@ export default function SettingsScreen() {
             <PillButton label="Войти" onPress={() => router.push('/sign-in')} />
           </View>
         )}
+        <ListGroup>
+          <ThemeRow />
+        </ListGroup>
         {legalLinks.length > 0 && (
           <ListGroup title="Документы">
             {legalLinks.map(({ label, url }) => (
@@ -103,7 +143,13 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   title: { fontSize: 30, fontWeight: '700', paddingTop: 16, paddingBottom: 12, paddingHorizontal: 20 },
   body: { paddingTop: 8, paddingHorizontal: 16, gap: 24 },
-  name: { fontSize: 18, lineHeight: 24, fontWeight: '600', paddingHorizontal: 16, paddingVertical: 14 },
+  account: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 12 },
+  name: { flex: 1, fontSize: 18, lineHeight: 24, fontWeight: '600' },
+  theme: { minHeight: 52, flexDirection: 'row', alignItems: 'center', paddingLeft: 16 },
+  themeLabel: { flex: 1, fontSize: 16, lineHeight: 22 },
+  themeValue: { minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 16 },
+  themeText: { fontSize: 16, lineHeight: 22 },
+  themeChevron: { width: 16, height: 16, transform: [{ rotate: '90deg' }] },
   guest: { borderRadius: 16, padding: 16, gap: 16 },
   hint: { fontSize: 16, lineHeight: 22 },
 });
