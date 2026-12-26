@@ -87,7 +87,7 @@ export default function SettingsScreen() {
   }
 
   function confirmRemoval() {
-    Alert.alert('Удалить аккаунт?', 'Ваши опубликованные парковки останутся на карте без имени автора.', [
+    Alert.alert('Удалить аккаунт?', 'Ваши фотографии и парковки на проверке будут удалены. Опубликованные парковки останутся на карте без имени автора.', [
       { text: 'Отмена', style: 'cancel' },
       { text: 'Удалить', style: 'destructive', onPress: () => void remove() },
     ]);

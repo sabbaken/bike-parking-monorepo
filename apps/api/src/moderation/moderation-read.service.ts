@@ -71,7 +71,7 @@ export class ModerationReadService {
       kind === 'spot'
         ? `SELECT s.id, s.status, s.created_at, s.moderation_revision AS revision, ${queueColumns}
          FROM parking_spots s LEFT JOIN "user" u ON u.id = s.author_id
-         WHERE ($1::boolean OR s.status = 'pending') AND ($2::uuid IS NULL OR (s.created_at, s.id) <
+         WHERE ($1::boolean OR s.status = 'pending') AND s.status <> 'deleted' AND ($2::uuid IS NULL OR (s.created_at, s.id) <
            (SELECT c.created_at, c.id FROM parking_spots c WHERE c.id = $2))
            AND ($4::uuid IS NULL OR s.author_id = $4)
          ORDER BY s.created_at DESC, s.id DESC LIMIT $3`
@@ -79,6 +79,7 @@ export class ModerationReadService {
          FROM parking_photos p JOIN parking_spots s ON s.id = p.spot_id
          LEFT JOIN "user" u ON u.id = p.author_id
          WHERE ($1::boolean OR (p.status = 'pending' AND s.status IN ('pending', 'published')))
+         AND p.status <> 'deleted'
          AND ($2::uuid IS NULL OR (p.created_at, p.id) <
            (SELECT c.created_at, c.id FROM parking_photos c WHERE c.id = $2))
            AND ($4::uuid IS NULL OR p.author_id = $4)
@@ -114,7 +115,8 @@ export class ModerationReadService {
          CASE WHEN s.submitted_position IS NOT NULL THEN json_build_object(
            'latitude', ST_Y(s.submitted_position), 'longitude', ST_X(s.submitted_position),
            'accuracy', s.submitted_accuracy) END AS submitted
-       FROM parking_spots s LEFT JOIN "user" u ON u.id = s.author_id WHERE s.id = $1`,
+       FROM parking_spots s LEFT JOIN "user" u ON u.id = s.author_id
+       WHERE s.id = $1 AND s.status <> 'deleted'`,
       [id],
     );
     if (!row) throw new NotFoundException({ code: 'NOT_FOUND' });
@@ -132,7 +134,7 @@ export class ModerationReadService {
         `SELECT p.id, u.nickname AS author, p.status, p.moderation_revision AS revision,
            (p.private_deleted_at IS NULL) AS "hasPrivateImage", (p.public_key IS NOT NULL) AS public
          FROM parking_photos p LEFT JOIN "user" u ON u.id = p.author_id
-         WHERE p.spot_id = $1 ORDER BY p.created_at, p.id`,
+         WHERE p.spot_id = $1 AND p.status <> 'deleted' ORDER BY p.created_at, p.id`,
         [id],
       ),
       this.submissions.nearby(spot.coordinates),
@@ -162,7 +164,7 @@ export class ModerationReadService {
   async photo(id: string, thumbnail: boolean) {
     const [row]: { key: string }[] = await this.db.query(
       `SELECT CASE WHEN $2 THEN private_thumbnail_key ELSE private_key END AS key
-       FROM parking_photos WHERE id = $1 AND private_deleted_at IS NULL`,
+       FROM parking_photos WHERE id = $1 AND private_deleted_at IS NULL AND status <> 'deleted'`,
       [id, thumbnail],
     );
     if (!row) throw new NotFoundException({ code: 'NOT_FOUND' });

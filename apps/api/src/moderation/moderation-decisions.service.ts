@@ -43,7 +43,7 @@ async function lockSpot(manager: EntityManager, id: string) {
   const [spot]: SpotRow[] = await manager.query(
     `SELECT id, status, moderation_revision AS revision,
        ST_Y(location) AS latitude, ST_X(location) AS longitude
-     FROM parking_spots WHERE id = $1 FOR UPDATE`,
+     FROM parking_spots WHERE id = $1 AND status <> 'deleted' FOR UPDATE`,
     [id],
   );
   if (!spot) throw new NotFoundException({ code: 'NOT_FOUND' });
@@ -78,7 +78,7 @@ async function audit(
   );
 }
 
-const retainedDays = 30;
+const retainedDays = 7;
 
 @Injectable()
 export class ModerationDecisionsService {
@@ -165,7 +165,7 @@ export class ModerationDecisionsService {
   photo(id: string, decision: PhotoDecision, moderator: Moderator) {
     return this.db.transaction(async (manager) => {
       const [reference]: { spot_id: string }[] = await manager.query(
-        'SELECT spot_id FROM parking_photos WHERE id = $1',
+        "SELECT spot_id FROM parking_photos WHERE id = $1 AND status <> 'deleted'",
         [id],
       );
       if (!reference) throw new NotFoundException({ code: 'NOT_FOUND' });
