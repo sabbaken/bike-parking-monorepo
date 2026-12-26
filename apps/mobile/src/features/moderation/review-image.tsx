@@ -1,3 +1,4 @@
+import { useTranslation } from '@bike-parking/i18n';
 import { moderationImageUrl } from '@bike-parking/queries';
 import { Image } from 'expo-image';
 import { useEffect, useState } from 'react';
@@ -22,18 +23,19 @@ export function ReviewImage({ id, variant, headers }: {
   headers?: { Cookie: string };
 }) {
   const [failed, setFailed] = useState(false);
+  const { t } = useTranslation();
   const palette = usePalette();
   const style = variant === 'full' ? styles.fullImage : styles.thumbnail;
   if (failed || !headers) {
     return <View style={[style, styles.placeholder, { backgroundColor: variant === 'full' ? undefined : palette.border }]}>
       {failed
-        ? <Text maxFontSizeMultiplier={2} style={[styles.text, { color: palette.secondary }]}>Фото недоступно</Text>
+        ? <Text maxFontSizeMultiplier={2} style={[styles.text, { color: palette.secondary }]}>{t('photos.unavailable')}</Text>
         : <ActivityIndicator color={palette.secondary} />}
     </View>;
   }
   return <Image
     accessible
-    accessibilityLabel="Снимок на проверке"
+    accessibilityLabel={t('moderation.photoOnReview')}
     cachePolicy="none"
     contentFit={variant === 'full' ? 'contain' : 'cover'}
     source={{ uri: moderationImageUrl(apiUrl, id, variant), headers }}

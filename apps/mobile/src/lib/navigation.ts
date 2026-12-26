@@ -1,4 +1,5 @@
 import type { Coordinates } from '@bike-parking/contracts';
+import { i18n } from '@bike-parking/i18n';
 import { Alert, Linking, Platform } from 'react-native';
 
 export type NavigationApp = 'apple' | 'google';
@@ -17,5 +18,5 @@ export function openRoute(app: NavigationApp, { latitude, longitude }: Coordinat
   const url = app === 'apple'
     ? `https://maps.apple.com/?daddr=${point}`
     : `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(point)}`;
-  Linking.openURL(url).catch(() => Alert.alert('Не удалось открыть карты'));
+  Linking.openURL(url).catch(() => Alert.alert(i18n.t('navigation.failed')));
 }

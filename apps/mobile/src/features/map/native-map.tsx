@@ -1,4 +1,5 @@
 import type { Coordinates, MapMarker, MapViewport } from '@bike-parking/contracts';
+import { useTranslation } from '@bike-parking/i18n';
 import Constants from 'expo-constants';
 import { Image, type ImageRef } from 'expo-image';
 import { AppleMaps, GoogleMaps } from 'expo-maps';
@@ -52,10 +53,6 @@ function markerColor(marker: MapMarker) {
 
 function markerLabel(marker: MapMarker) {
   return marker.kind === 'spot' ? 'P' : marker.count > 99 ? '99+' : String(marker.count);
-}
-
-function markerTitle(marker: MapMarker) {
-  return marker.kind === 'spot' ? `Парковка №${marker.number}` : `Парковок: ${marker.count}`;
 }
 
 // Circle diameters in points. An icon on iOS can't be larger than 50.
@@ -119,6 +116,7 @@ export function NativeParkingMap({
   onGesture,
   hasLocation = false,
 }: NativeMapProps) {
+  const { t } = useTranslation();
   const palette = usePalette();
   const dark = useColorScheme() === 'dark';
   const mapSize = useRef({ width: 0, height: 0 });
@@ -204,7 +202,7 @@ export function NativeParkingMap({
             textColor: '#00000000',
             // A title would be drawn under the circle. VoiceOver reads this invisible text instead,
             // and it is short because taps on it count as taps on the marker.
-            text: marker.kind === 'spot' ? `№${marker.number}` : `Мест: ${marker.count}`,
+            text: marker.kind === 'spot' ? t('map.shortSpot', { number: marker.number }) : t('map.shortCluster', { total: marker.count }),
           }))]}
           onCameraMove={cameraChanged}
           onMapClick={({ coordinates }) => selectLegacyAppleMarker(coordinates)}
@@ -223,17 +221,18 @@ export function NativeParkingMap({
           cameraPosition={initial}
           properties={{ isMyLocationEnabled: hasLocation }}
           uiSettings={{ myLocationButtonEnabled: false, mapToolbarEnabled: false, zoomControlsEnabled: false, tiltGesturesEnabled: false, rotationGesturesEnabled: false }}
-          markers={[...pins.map((pin) => ({
+          // The icon has to be ready before the marker appears, otherwise the default pin would be animated.
+          markers={[...pins.filter((pin) => bitmaps.has(iconKey(pin.label, pin.color))).map((pin) => ({
             id: pin.id,
             coordinates: pin.coordinates,
             title: pin.title,
             showCallout: false,
             icon: bitmaps.get(iconKey(pin.label, pin.color)) ?? undefined,
             anchor: { x: 0.5, y: 0.5 },
-          })), ...markers.map((marker) => ({
+          })), ...markers.filter((marker) => bitmaps.has(markerIconKey(marker))).map((marker) => ({
             id: marker.id,
             coordinates: marker.coordinates,
-            title: markerTitle(marker),
+            title: marker.kind === 'spot' ? t('parking.numbered', { number: marker.number }) : t('map.cluster', { total: marker.count }),
             showCallout: false,
             icon: bitmaps.get(markerIconKey(marker)) ?? undefined,
             anchor: { x: 0.5, y: 0.5 },
@@ -244,7 +243,7 @@ export function NativeParkingMap({
       ) : (
         <View style={[styles.unavailable, { backgroundColor: palette.surface }]}>
           <Text style={{ color: palette.secondary }}>
-            {Platform.OS === 'android' ? 'Карте нужен ключ Google Maps.' : 'Карта доступна в приложении iOS и Android.'}
+            {Platform.OS === 'android' ? t('map.keyRequired') : t('map.unsupported')}
           </Text>
         </View>
       )}

@@ -1,4 +1,5 @@
 import { photoDecisionSchema, spotDecisionSchema, type ModerationReview, type PhotoDecision, type SpotDecision } from '@bike-parking/contracts';
+import { useTranslation } from '@bike-parking/i18n';
 import { ApiError, moderationDecisionOptions, moderationKeys, moderationReviewOptions, parkingKeys } from '@bike-parking/queries';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { GlassView, isLiquidGlassAvailable } from 'expo-glass-effect';
@@ -8,7 +9,7 @@ import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { isActiveAdmin } from '../../features/moderation/access';
 import { AuthorCard } from '../../features/moderation/author-card';
-import { actionLabels, decisionLabel, reviewReason, type Decision } from '../../features/moderation/labels';
+import { decisionLabel, reviewReason, type Decision } from '../../features/moderation/labels';
 import { regionOf, reviewPoints } from '../../features/moderation/review-points';
 import { ReviewImage, useImageHeaders } from '../../features/moderation/review-image';
 import { NativeParkingMap } from '../../features/map/native-map';
@@ -16,7 +17,6 @@ import { ListGroup, ListRow } from '../../features/parking/list-group';
 import { LoadError } from '../../features/parking/load-error';
 import { PillButton } from '../../features/parking/pill-button';
 import { StatusBadge } from '../../features/parking/status-badge';
-import { photoLabels, spotLabels } from '../../features/submissions/submission-labels';
 import { apiUrl } from '../../lib/api-url';
 import { usePalette } from '../../lib/appearance';
 import { authClient, sessionHeaders } from '../../lib/auth-client';
@@ -40,6 +40,7 @@ const icons: Partial<Record<Decision['action'], ImageSource>> = {
 };
 
 export default function ModerationReviewScreen() {
+  const { t, i18n } = useTranslation();
   const { id, photo: focusedPhoto } = useLocalSearchParams<{ id: string; photo?: string }>();
   const { data: session, isPending: sessionPending } = authClient.useSession();
   const userId = session?.user.id;
@@ -65,7 +66,7 @@ export default function ModerationReviewScreen() {
     onError: (error) => {
       const conflict = error instanceof ApiError && error.status === 409;
       if (conflict) void queryClient.invalidateQueries({ queryKey: moderationKeys.all });
-      Alert.alert('Не удалось сохранить решение', conflict ? 'Заявка изменилась. Проверьте актуальные данные.' : 'Повторите попытку.');
+      Alert.alert(t('moderation.saveFailed'), conflict ? t('moderation.conflict') : t('common.tryAgain'));
     },
   });
   function choose({ kind, action, id: target, revision }: Decision) {
@@ -85,11 +86,11 @@ export default function ModerationReviewScreen() {
   if (!admin) {
     return (
       <View style={styles.center}>
-        <Text maxFontSizeMultiplier={2} style={[styles.message, { color: palette.secondary }]}>Нужен доступ администратора.</Text>
+        <Text maxFontSizeMultiplier={2} style={[styles.message, { color: palette.secondary }]}>{t('moderation.adminOnly')}</Text>
       </View>
     );
   }
-  const error = <LoadError message="Не удалось загрузить заявку" onRetry={() => void detail.refetch()} />;
+  const error = <LoadError message={t('moderation.loadFailed')} onRetry={() => void detail.refetch()} />;
   if (!detail.data) return <View style={styles.center}>{error}</View>;
   const { spot, photos, nearby, history } = detail.data;
   const spotActions: SpotDecision['action'][] = spot.status === 'pending'
@@ -103,17 +104,17 @@ export default function ModerationReviewScreen() {
 
   return (
     <View style={styles.screen}>
-      <Stack.Screen options={{ title: spot.status === 'pending' ? 'Проверка заявки' : 'Редактирование парковки' }} />
+      <Stack.Screen options={{ title: spot.status === 'pending' ? t('moderation.reviewTitle') : t('moderation.editTitle') }} />
       <ScrollView contentInsetAdjustmentBehavior="never" contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + 20 }]}>
         {/* The loaded data stays when a refresh fails. */}
         {detail.isError && error}
         {spot.authorId && <AuthorCard id={spot.authorId} link />}
         <View style={styles.section}>
-          <Text maxFontSizeMultiplier={2} accessibilityRole="header" style={[styles.title, { color: palette.text }]}>Парковка №{spot.number}</Text>
-          <StatusBadge status={spot.status} label={spotLabels[spot.status]} />
+          <Text maxFontSizeMultiplier={2} accessibilityRole="header" style={[styles.title, { color: palette.text }]}>{t('parking.numbered', { number: spot.number })}</Text>
+          <StatusBadge status={spot.status} label={t(`status.spot.${spot.status}`)} />
           <View>
             <Text maxFontSizeMultiplier={2} style={[styles.text, { color: palette.text }]}>{reviewReason(spot.reason)}</Text>
-            {!spot.authorId && <Text maxFontSizeMultiplier={2} style={[styles.detail, { color: palette.secondary }]}>Автор · Удалённый аккаунт</Text>}
+            {!spot.authorId && <Text maxFontSizeMultiplier={2} style={[styles.detail, { color: palette.secondary }]}>{t('moderation.author', { name: t('moderation.deletedAccount') })}</Text>}
             <Text maxFontSizeMultiplier={2} style={[styles.detail, { color: palette.secondary }]}>
               {spot.coordinates.latitude.toFixed(5)}, {spot.coordinates.longitude.toFixed(5)}
             </Text>
@@ -134,7 +135,7 @@ export default function ModerationReviewScreen() {
           {editable && (
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={actionLabels.edit_coordinates}
+              accessibilityLabel={t('moderation.actions.editCoordinates')}
               accessibilityState={{ disabled: mutation.isPending }}
               disabled={mutation.isPending}
               onPress={() => choose({ kind: 'spot', action: 'edit_coordinates', id: spot.id, revision: spot.revision })}
@@ -156,7 +157,7 @@ export default function ModerationReviewScreen() {
             </View>
           ))}
           {!spot.submittedPosition && (
-            <Text maxFontSizeMultiplier={2} style={[styles.detail, { color: palette.secondary }]}>Геопозиция автора не сохранена.</Text>
+            <Text maxFontSizeMultiplier={2} style={[styles.detail, { color: palette.secondary }]}>{t('moderation.noAuthorPosition')}</Text>
           )}
         </View>
         {spotActions.length > 0 && (
@@ -167,11 +168,11 @@ export default function ModerationReviewScreen() {
           </View>
         )}
         {nearby.length > 0 && (
-          <ListGroup title="Парковки поблизости">
+          <ListGroup title={t('moderation.nearby')}>
             {nearby.map((candidate) => (
               <ListRow
                 key={candidate.id}
-                label={`Парковка №${candidate.number} · ${Math.round(candidate.distanceMeters)} м`}
+                label={t('submission.nearbySpot', { number: candidate.number, distance: Math.round(candidate.distanceMeters) })}
                 chevron
                 onPress={() => router.push({ pathname: '/parking/[id]', params: { id: candidate.id } })}
               />
@@ -180,9 +181,9 @@ export default function ModerationReviewScreen() {
         )}
 
         <View style={styles.section}>
-          <Text maxFontSizeMultiplier={2} accessibilityRole="header" style={[styles.heading, { color: palette.text }]}>Фото</Text>
+          <Text maxFontSizeMultiplier={2} accessibilityRole="header" style={[styles.heading, { color: palette.text }]}>{t('photos.title')}</Text>
           {visiblePhotos.length === 0 && (
-            <Text maxFontSizeMultiplier={2} style={[styles.text, { color: palette.secondary }]}>Фото к этой парковке нет.</Text>
+            <Text maxFontSizeMultiplier={2} style={[styles.text, { color: palette.secondary }]}>{t('moderation.noPhotos')}</Text>
           )}
           {visiblePhotos.map((photo) => (
             <PhotoCard
@@ -200,15 +201,15 @@ export default function ModerationReviewScreen() {
 
         {history.length > 0 && (
           <View style={styles.section}>
-            <Text maxFontSizeMultiplier={2} accessibilityRole="header" style={[styles.heading, { color: palette.text }]}>Журнал решений</Text>
+            <Text maxFontSizeMultiplier={2} accessibilityRole="header" style={[styles.heading, { color: palette.text }]}>{t('moderation.history')}</Text>
             <ListGroup>
               {history.map((entry) => (
                 <View key={entry.id} style={styles.history}>
                   <Text maxFontSizeMultiplier={2} style={[styles.text, styles.strong, { color: palette.text }]}>
-                    {decisionLabel(entry as Pick<Decision, 'kind' | 'action'>) ?? entry.action}
+                    {decisionLabel(entry as Pick<Decision, 'kind' | 'action'>)}
                   </Text>
                   <Text maxFontSizeMultiplier={2} style={[styles.detail, { color: palette.secondary }]}>
-                    {entry.moderator} · {new Date(entry.createdAt).toLocaleString('ru-RU')}
+                    {entry.moderator} · {new Date(entry.createdAt).toLocaleString(i18n.language)}
                   </Text>
                 </View>
               ))}
@@ -243,6 +244,7 @@ function PhotoCard({ photo, index, spot, headers, disabled, onPreview, onDecisio
   onPreview: () => void;
   onDecision: (decision: Decision) => void;
 }) {
+  const { t } = useTranslation();
   const palette = usePalette();
   const actions: PhotoDecision['action'][] = photo.status === 'approved' ? ['hide']
     : !photo.hasPrivateImage ? (photo.status === 'pending' ? ['reject'] : [])
@@ -250,21 +252,21 @@ function PhotoCard({ photo, index, spot, headers, disabled, onPreview, onDecisio
         : photo.status === 'removed' ? ['restore'] : ['reopen'];
   return (
     <View style={[styles.photoCard, { backgroundColor: palette.surface }]}>
-      <Text maxFontSizeMultiplier={2} style={[styles.text, styles.strong, { color: palette.text }]}>Фото {index + 1}</Text>
-      <StatusBadge status={photo.status} label={photoLabels[photo.status]} />
+      <Text maxFontSizeMultiplier={2} style={[styles.text, styles.strong, { color: palette.text }]}>{t('photos.numbered', { number: index + 1 })}</Text>
+      <StatusBadge status={photo.status} label={t(`status.photo.${photo.status}`)} />
       <View>
-        <Text maxFontSizeMultiplier={2} style={[styles.detail, { color: palette.secondary }]}>Автор · {photo.author ?? 'Удалённый аккаунт'}</Text>
+        <Text maxFontSizeMultiplier={2} style={[styles.detail, { color: palette.secondary }]}>{t('moderation.author', { name: photo.author ?? t('moderation.deletedAccount') })}</Text>
         {photo.status === 'approved' && (photo.public || photo.hasPrivateImage) && (
           <Text maxFontSizeMultiplier={2} style={[styles.detail, { color: palette.secondary }]}>
-            {photo.public ? 'В публичной галерее' : 'Публикация ожидается'}
+            {photo.public ? t('moderation.inGallery') : t('moderation.awaitingPublication')}
           </Text>
         )}
       </View>
       {photo.hasPrivateImage ? (
-        <Pressable accessibilityRole="button" accessibilityLabel={`Увеличить фото ${index + 1}`} onPress={onPreview}>
+        <Pressable accessibilityRole="button" accessibilityLabel={t('moderation.enlargePhoto', { number: index + 1 })} onPress={onPreview}>
           <ReviewImage id={photo.id} variant="thumbnail" headers={headers} />
         </Pressable>
-      ) : <Text maxFontSizeMultiplier={2} style={[styles.detail, { color: palette.secondary }]}>Срок хранения снимка истёк.</Text>}
+      ) : <Text maxFontSizeMultiplier={2} style={[styles.detail, { color: palette.secondary }]}>{t('moderation.photoExpired')}</Text>}
       {(spot.status === 'pending' || spot.status === 'published') && actions.map((action) => (
         <DecisionButton key={action} decision={{ kind: 'photo', action, id: photo.id, revision: photo.revision }} disabled={disabled} onPress={onDecision} />
       ))}

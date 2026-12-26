@@ -1,4 +1,5 @@
 import type { PublicSpot } from '@bike-parking/contracts';
+import { useTranslation } from '@bike-parking/i18n';
 import { spotQueryOptions } from '@bike-parking/queries';
 import { useQuery } from '@tanstack/react-query';
 import { Image } from 'expo-image';
@@ -12,6 +13,7 @@ import { apiUrl } from '../../lib/api-url';
 import { usePalette } from '../../lib/appearance';
 
 export default function GalleryScreen() {
+  const { t } = useTranslation();
   const { id, photo } = useLocalSearchParams<{ id: string; photo?: string }>();
   const spot = useQuery(spotQueryOptions(apiUrl, id));
   const palette = usePalette();
@@ -19,23 +21,24 @@ export default function GalleryScreen() {
   if (!spot.isError && spot.data?.photos.length) return <Gallery photos={spot.data.photos} photo={photo} />;
   return (
     <>
-      <GalleryHeader label="Фото парковки" />
+      <GalleryHeader label={t('photos.ofParking')} />
       <View style={styles.empty}>
         {spot.isPending && <ActivityIndicator color={palette.secondary} />}
-        {spot.isError && <LoadError message="Не удалось загрузить фото" onRetry={() => void spot.refetch()} />}
-        {spot.isSuccess && <Text maxFontSizeMultiplier={2} style={[styles.message, { color: palette.secondary }]}>Фото недоступны</Text>}
+        {spot.isError && <LoadError message={t('photos.loadFailed')} onRetry={() => void spot.refetch()} />}
+        {spot.isSuccess && <Text maxFontSizeMultiplier={2} style={[styles.message, { color: palette.secondary }]}>{t('photos.allUnavailable')}</Text>}
       </View>
     </>
   );
 }
 
 function GalleryHeader({ label }: { label: string }) {
+  const { t } = useTranslation();
   const palette = usePalette();
   const insets = useSafeAreaInsets();
-  if (Platform.OS === 'ios') return <ScreenHeader title={label} cancel={{ label: 'Закрыть', onPress: () => router.back() }} />;
+  if (Platform.OS === 'ios') return <ScreenHeader title={label} cancel={{ label: t('common.close'), onPress: () => router.back() }} />;
   return (
     <View style={[styles.header, { paddingTop: insets.top, backgroundColor: palette.background, borderBottomColor: palette.border }]}>
-      <Pressable accessibilityRole="button" accessibilityLabel="Назад" onPress={() => router.back()} style={styles.back}>
+      <Pressable accessibilityRole="button" accessibilityLabel={t('common.back')} onPress={() => router.back()} style={styles.back}>
         <Image source={require('../../../assets/chevron-left.svg')} tintColor={palette.accent} style={styles.backIcon} />
       </Pressable>
       <Text
@@ -52,12 +55,13 @@ function GalleryHeader({ label }: { label: string }) {
 }
 
 function Gallery({ photos, photo }: { photos: PublicSpot['photos']; photo?: string }) {
+  const { t } = useTranslation();
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const [index, setIndex] = useState(() => Math.max(0, photos.findIndex((entry) => entry.id === photo)));
   return (
     <>
-      <GalleryHeader label={`${Math.min(index + 1, photos.length)} из ${photos.length}`} />
+      <GalleryHeader label={t('photos.position', { number: Math.min(index + 1, photos.length), total: photos.length })} />
       <FlatList
         data={photos}
         keyExtractor={(entry) => entry.id}
@@ -72,7 +76,7 @@ function Gallery({ photos, photo }: { photos: PublicSpot['photos']; photo?: stri
           <Image
             cachePolicy="none"
             accessible
-            accessibilityLabel={`Фото парковки ${itemIndex + 1}`}
+            accessibilityLabel={t('photos.ofParkingNumbered', { number: itemIndex + 1 })}
             source={item.url}
             contentFit="contain"
             style={{ width, height: '100%' }}

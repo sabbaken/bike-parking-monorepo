@@ -1,3 +1,4 @@
+import { useTranslation } from '@bike-parking/i18n';
 import { Image } from 'expo-image';
 import { StatusBar } from 'expo-status-bar';
 import type { ReactNode } from 'react';
@@ -18,6 +19,7 @@ interface LayoutProps {
 }
 
 export function WelcomeLayout({ title, body, icon, onSkip, children }: LayoutProps) {
+  const { t } = useTranslation();
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
 
@@ -33,7 +35,7 @@ export function WelcomeLayout({ title, body, icon, onSkip, children }: LayoutPro
         <View style={[styles.top, { maxHeight: (height - signSize) / 2 - insets.top }]}>
           {onSkip && (
             <Pressable accessibilityRole="button" hitSlop={8} onPress={onSkip} style={styles.skip}>
-              <Text maxFontSizeMultiplier={maxFontScale} style={styles.skipLabel}>Пропустить</Text>
+              <Text maxFontSizeMultiplier={maxFontScale} style={styles.skipLabel}>{t('auth.skip')}</Text>
             </Pressable>
           )}
         </View>

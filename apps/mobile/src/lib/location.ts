@@ -1,4 +1,5 @@
 import type { PositionMeasurement } from '@bike-parking/contracts';
+import { i18n } from '@bike-parking/i18n';
 import * as Location from 'expo-location';
 import { Alert, Linking } from 'react-native';
 
@@ -20,10 +21,10 @@ export async function measurePosition(): Promise<PositionMeasurement> {
 }
 
 export function showLocationUnavailable(onDone?: () => void) {
-  Alert.alert('Не можем показать ваше местоположение', undefined, [
-    { text: 'Отмена', style: 'cancel', onPress: onDone },
+  Alert.alert(i18n.t('location.unavailable'), undefined, [
+    { text: i18n.t('common.cancel'), style: 'cancel', onPress: onDone },
     {
-      text: 'Настройки',
+      text: i18n.t('location.openSettings'),
       onPress: () => { void Linking.openSettings().catch(() => {}); onDone?.(); },
     },
   ], { cancelable: false });

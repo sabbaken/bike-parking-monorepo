@@ -1,3 +1,4 @@
+import { useTranslation } from '@bike-parking/i18n';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useRef, useState } from 'react';
@@ -7,13 +8,13 @@ import { useDispatch, useSelector } from 'react-redux';
 import type { NativeMapRef } from '../features/map/native-map';
 import { ParkingPinMap, pinZoom } from '../features/submissions/parking-pin-map';
 import { ScreenHeader } from '../features/submissions/screen-header';
-import { lowAccuracyMessage } from '../features/submissions/submission-labels';
 import { usePalette } from '../lib/appearance';
 import { measurePosition, requestLocation, showLocationUnavailable } from '../lib/location';
 import { choosePoint, isInaccurate, recordPosition } from '../state/parking-draft';
 import type { RootState } from '../state/store';
 
 export default function SelectPositionScreen() {
+  const { t } = useTranslation();
   const draft = useSelector((state: RootState) => state.parkingDraft);
   const [initialPoint] = useState(draft?.coordinates);
   const [point, setPoint] = useState(initialPoint);
@@ -45,9 +46,9 @@ export default function SelectPositionScreen() {
       centered.current = true;
       map.current?.moveTo({ latitude, longitude }, pinZoom);
       setPoint({ latitude, longitude });
-      AccessibilityInfo.announceForAccessibility('Маркер перенесён к вашей позиции');
+      AccessibilityInfo.announceForAccessibility(t('submission.markerCentered'));
     } catch {
-      Alert.alert('Не удалось определить местоположение');
+      Alert.alert(t('location.failed'));
     } finally {
       setCentering(false);
     }
@@ -56,13 +57,13 @@ export default function SelectPositionScreen() {
   return (
     <View style={styles.screen}>
       <ScreenHeader
-        title="Место парковки"
-        cancel={{ label: 'Отмена', onPress: () => router.back() }}
-        confirm={{ label: 'Готово', icon: 'checkmark', disabled: !point, onPress: finish }}
+        title={t('submission.positionTitle')}
+        cancel={{ label: t('common.cancel'), onPress: () => router.back() }}
+        confirm={{ label: t('common.done'), icon: 'checkmark', disabled: !point, onPress: finish }}
       />
       <View style={styles.hint}>
         <Text maxFontSizeMultiplier={2} accessibilityLiveRegion="polite" style={[styles.hintText, { color: palette.text }]}>
-          {isInaccurate(draft?.position) ? lowAccuracyMessage : 'Двигайте карту, чтобы поставить маркер.'}
+          {isInaccurate(draft?.position) ? t('submission.lowAccuracy') : t('submission.positionHint')}
         </Text>
       </View>
       {initialPoint && (
@@ -79,7 +80,7 @@ export default function SelectPositionScreen() {
           />
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Моя позиция"
+            accessibilityLabel={t('location.mine')}
             accessibilityState={{ disabled: centering, busy: centering }}
             disabled={centering}
             onPress={() => void center()}

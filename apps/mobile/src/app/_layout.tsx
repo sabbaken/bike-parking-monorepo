@@ -1,4 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { useTranslation } from '@bike-parking/i18n';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
@@ -11,6 +12,7 @@ import { usePalette } from '../lib/appearance';
 const queryClient = new QueryClient();
 
 function Navigator() {
+  const { t } = useTranslation();
   const onboarded = useSelector((state: RootState) => state.settings.onboardingCompleted);
   const palette = usePalette();
   // On Android these screens draw the header themselves.
@@ -26,7 +28,7 @@ function Navigator() {
       headerTintColor: palette.accent,
     }}>
       <Stack.Protected guard={onboarded}>
-        <Stack.Screen name="(tabs)" options={{ headerShown: false, title: 'Назад' }} />
+        <Stack.Screen name="(tabs)" options={{ headerShown: false, title: t('common.back') }} />
         <Stack.Screen name="sign-in" options={{
           presentation: 'fullScreenModal',
           headerShown: false,
@@ -64,8 +66,8 @@ function Navigator() {
           contentStyle: { backgroundColor: welcomeBackground },
           statusBarStyle: Platform.OS === 'ios' ? 'light' : undefined,
         }} />
-        <Stack.Screen name="moderation/[id]" options={{ title: 'Парковка', headerBackButtonDisplayMode: 'minimal' }} />
-        <Stack.Screen name="moderation/user/[id]" options={{ title: 'Профиль автора', headerBackButtonDisplayMode: 'minimal' }} />
+        <Stack.Screen name="moderation/[id]" options={{ title: t('parking.title'), headerBackButtonDisplayMode: 'minimal' }} />
+        <Stack.Screen name="moderation/user/[id]" options={{ title: t('author.profile'), headerBackButtonDisplayMode: 'minimal' }} />
         {['moderation/decision', 'moderation/photo'].map((name) => (
           <Stack.Screen key={name} name={name} options={{
             presentation: 'fullScreenModal',

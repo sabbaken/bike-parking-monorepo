@@ -5,6 +5,7 @@ import {
   submissionLimits,
   type Coordinates,
 } from '@bike-parking/contracts';
+import { i18n, useTranslation } from '@bike-parking/i18n';
 import {
   ApiError,
   createParkingMutationOptions,
@@ -24,7 +25,7 @@ import { PillButton } from '../features/parking/pill-button';
 import { deleteDraftPhoto, parkingForm } from '../features/submissions/draft-files';
 import { ParkingPinMap } from '../features/submissions/parking-pin-map';
 import { ScreenHeader } from '../features/submissions/screen-header';
-import { lowAccuracyMessage, submissionMessages } from '../features/submissions/submission-labels';
+import { submissionMessage } from '../features/submissions/submission-labels';
 import { apiUrl } from '../lib/api-url';
 import { usePalette } from '../lib/appearance';
 import { authClient, sessionHeaders } from '../lib/auth-client';
@@ -44,10 +45,11 @@ interface Notice {
 }
 
 function positionNotice(problem: ReturnType<typeof positionError>): Notice | undefined {
-  if (problem) return { text: submissionMessages[problem], measure: true };
+  if (problem) return { text: i18n.t('submission.errors.stalePosition'), measure: true };
 }
 
 export default function AddParkingScreen() {
+  const { t } = useTranslation();
   const palette = usePalette();
   const insets = useSafeAreaInsets();
   const dispatch = useDispatch();
@@ -89,7 +91,7 @@ export default function AddParkingScreen() {
       waitingForSettings.current = !granted;
       if (!granted) {
         dispatch(recordPosition({ key, position: null }));
-        setNotice({ text: 'Разрешите местоположение, чтобы поставить маркер рядом с собой.', measure: true });
+        setNotice({ text: i18n.t('submission.allowLocation'), measure: true });
         if (requestPermission) showLocationUnavailable();
         return;
       }
@@ -100,7 +102,7 @@ export default function AddParkingScreen() {
       setNotice(positionNotice(positionError(position)));
       return position;
     } catch {
-      setNotice({ text: 'Не удалось измерить местоположение. Попробуйте ещё раз.', measure: true });
+      setNotice({ text: i18n.t('submission.measureFailed'), measure: true });
     } finally {
       measurementLock.current = false;
       setMeasuring(false);
@@ -144,9 +146,9 @@ export default function AddParkingScreen() {
 
   const disablePrevention = usePreventRemove(!closing && (sending || !!draft?.dirty), ({ repeat }) => {
     if (sending) return;
-    Alert.alert('Удалить черновик?', 'Выбранная точка и снимки будут удалены.', [
-      { text: 'Продолжить редактирование', style: 'cancel' },
-      { text: 'Удалить черновик', style: 'destructive', onPress: () => {
+    Alert.alert(t('submission.discardTitle'), t('submission.discardBody'), [
+      { text: t('submission.keepEditing'), style: 'cancel' },
+      { text: t('submission.discard'), style: 'destructive', onPress: () => {
         draft?.photos.forEach(deleteDraftPhoto);
         dispatch(discardDraft());
         repeat();
@@ -209,7 +211,7 @@ export default function AddParkingScreen() {
       setClosing(true);
       photos.forEach(deleteDraftPhoto);
       void queryClient.invalidateQueries({ queryKey: parkingKeys.all });
-      dispatch(showToast('Заявка отправлена'));
+      dispatch(showToast(t('submission.sent')));
       disablePrevention();
       router.dismissTo('/');
     } catch (error) {
@@ -218,12 +220,12 @@ export default function AddParkingScreen() {
         void nearby.refetch();
         return;
       }
-      const message = error instanceof ApiError && error.code ? submissionMessages[error.code] : undefined;
+      const message = error instanceof ApiError ? submissionMessage(error.code) : undefined;
       const expired = error instanceof ApiError && error.status === 401;
       setNotice({
         text: expired
-          ? 'Сессия истекла. Войдите снова, чтобы отправить сохранённый черновик.'
-          : message ?? 'Не удалось отправить парковку. Черновик сохранён, можно повторить.',
+          ? t('submission.sessionExpired')
+          : message ?? t('submission.failed'),
         measure: error instanceof ApiError && error.code === submissionError.stalePosition,
         sessionId: expired ? sessionId : undefined,
       });
@@ -247,10 +249,10 @@ export default function AddParkingScreen() {
   return (
     <View style={styles.screen}>
       <ScreenHeader
-        title="Новая парковка"
-        cancel={{ label: 'Отмена', disabled: sending, onPress: leave }}
+        title={t('submission.title')}
+        cancel={{ label: t('common.cancel'), disabled: sending, onPress: leave }}
         confirm={{
-          label: 'Отправить',
+          label: t('common.send'),
           icon: 'arrow.up',
           disabled: busy || showNearby || needsPoint || !draft?.coordinates || !draft.photos.length || !userId,
           busy: sending,
@@ -265,7 +267,7 @@ export default function AddParkingScreen() {
               <ParkingPinMap key={form.mapRevision} initialPoint={form.coordinates} onPointChange={choose} />
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel="Развернуть карту"
+                accessibilityLabel={t('submission.expandMap')}
                 hitSlop={6}
                 onPress={() => router.push('/select-position')}
                 style={styles.expand}
@@ -273,7 +275,7 @@ export default function AddParkingScreen() {
                 <Image source={require('../../assets/expand.svg')} style={styles.expandIcon} />
               </Pressable>
             </>
-          ) : measuring && <ActivityIndicator accessibilityLabel="Измеряем местоположение" color={palette.secondary} style={styles.screen} />}
+          ) : measuring && <ActivityIndicator accessibilityLabel={t('submission.measuringLocation')} color={palette.secondary} style={styles.screen} />}
         </View>
       )}
       <ScrollView
@@ -285,23 +287,23 @@ export default function AddParkingScreen() {
         {!userId ? (
           session.isPending ? <ActivityIndicator color={palette.secondary} /> : (
             <>
-              <Text maxFontSizeMultiplier={2} style={[text, styles.centered]}>Войдите, чтобы добавить парковку.</Text>
-              <PillButton label="Войти" onPress={() => router.push('/sign-in')} />
+              <Text maxFontSizeMultiplier={2} style={[text, styles.centered]}>{t('submission.signInFirst')}</Text>
+              <PillButton label={t('common.signIn')} onPress={() => router.push('/sign-in')} />
             </>
           )
         ) : form && (
           <>
-            {form.coordinates && <Text maxFontSizeMultiplier={2} style={[hint, styles.mapHint]}>Двигайте карту, чтобы поставить маркер на парковку.</Text>}
+            {form.coordinates && <Text maxFontSizeMultiplier={2} style={[hint, styles.mapHint]}>{t('submission.mapHint')}</Text>}
             {!sending && !showNearby && (needsPoint || !!notice || (canMeasure && !measuring)) && (
               <View style={card}>
                 {(notice || needsPoint) && (
                   <Text maxFontSizeMultiplier={2} accessibilityLiveRegion="polite" style={text}>
-                    {notice?.text ?? lowAccuracyMessage}
+                    {notice?.text ?? t('submission.lowAccuracy')}
                   </Text>
                 )}
                 {canMeasure && (
                   <PillButton
-                    label={measuring ? 'Измеряем…' : 'Обновить местоположение'}
+                    label={measuring ? t('submission.measuring') : t('submission.updateLocation')}
                     secondary={needsPoint}
                     disabled={measuring}
                     onPress={() => void measure(form.key)}
@@ -311,9 +313,9 @@ export default function AddParkingScreen() {
             )}
             {showNearby && (
               <View style={card}>
-                <Text maxFontSizeMultiplier={2} accessibilityRole="header" accessibilityLiveRegion="polite" style={[styles.cardTitle, { color: palette.text }]}>Рядом есть парковки</Text>
+                <Text maxFontSizeMultiplier={2} accessibilityRole="header" accessibilityLiveRegion="polite" style={[styles.cardTitle, { color: palette.text }]}>{t('submission.nearbyTitle')}</Text>
                 {nearby.isFetching && <ActivityIndicator color={palette.secondary} />}
-                {nearby.isError && <PillButton label="Обновить список" onPress={() => void nearby.refetch()} />}
+                {nearby.isError && <PillButton label={t('submission.refreshNearby')} onPress={() => void nearby.refetch()} />}
                 {nearby.data?.spots.map((spot) => (
                   <Pressable
                     key={spot.id}
@@ -321,22 +323,22 @@ export default function AddParkingScreen() {
                     onPress={() => router.push({ pathname: '/parking/[id]', params: { id: spot.id } })}
                     style={styles.nearbyLink}
                   >
-                    <Text maxFontSizeMultiplier={2} style={[styles.text, { color: palette.accent }]}>Парковка №{spot.number} · {Math.round(spot.distanceMeters)} м</Text>
+                    <Text maxFontSizeMultiplier={2} style={[styles.text, { color: palette.accent }]}>{t('submission.nearbySpot', { number: spot.number, distance: Math.round(spot.distanceMeters) })}</Text>
                   </Pressable>
                 ))}
-                <PillButton label="Это другая парковка. Отправить" disabled={busy || !nearby.data?.spots.length} onPress={() => void submit(true)} />
-                <PillButton label="Вернуться к черновику" secondary disabled={sending} onPress={() => setDuplicatePoint(undefined)} />
+                <PillButton label={t('submission.notDuplicate')} disabled={busy || !nearby.data?.spots.length} onPress={() => void submit(true)} />
+                <PillButton label={t('submission.backToDraft')} secondary disabled={sending} onPress={() => setDuplicatePoint(undefined)} />
               </View>
             )}
             <View style={styles.section}>
               {form.photos.length === 0 ? (
-                <PillButton label="Добавить фото" icon={cameraIcon} disabled={sending} onPress={() => router.push('/parking-camera')} />
+                <PillButton label={t('parking.addPhoto')} icon={cameraIcon} disabled={sending} onPress={() => router.push('/parking-camera')} />
               ) : (
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.photoRow} contentContainerStyle={styles.photos}>
                   {form.photos.length < submissionLimits.photos && (
                     <Pressable
                       accessibilityRole="button"
-                      accessibilityLabel="Добавить фото"
+                      accessibilityLabel={t('parking.addPhoto')}
                       disabled={sending}
                       onPress={() => router.push('/parking-camera')}
                       style={({ pressed }) => [styles.photo, styles.addPhoto, { backgroundColor: palette.text, opacity: sending ? 0.5 : pressed ? 0.8 : 1 }]}
@@ -348,7 +350,7 @@ export default function AddParkingScreen() {
                     <View key={photo.uri}>
                       <Pressable
                         accessibilityRole="button"
-                        accessibilityLabel={`Переснять фото ${index + 1}`}
+                        accessibilityLabel={t('submission.retakePhoto', { number: index + 1 })}
                         disabled={sending}
                         onPress={() => router.push({ pathname: '/parking-camera', params: { replace: String(index) } })}
                       >
@@ -356,7 +358,7 @@ export default function AddParkingScreen() {
                       </Pressable>
                       <Pressable
                         accessibilityRole="button"
-                        accessibilityLabel={`Удалить фото ${index + 1}`}
+                        accessibilityLabel={t('submission.removePhoto', { number: index + 1 })}
                         disabled={sending}
                         hitSlop={8}
                         onPress={() => {
@@ -372,11 +374,11 @@ export default function AddParkingScreen() {
                 </ScrollView>
               )}
               <Text maxFontSizeMultiplier={2} style={hint}>
-                Снимите стойку целиком примерно с 3 метров.{form.photos.length > 0 && ' Чтобы переснять фото, нажмите на него.'}
+                {t('submission.photoHint')}{form.photos.length > 0 && ` ${t('submission.retakeHint')}`}
               </Text>
             </View>
             <Text maxFontSizeMultiplier={2} style={[hint, styles.moderation]}>
-              Место и фото уйдут на модерацию. После проверки они будут опубликованы и видны другим пользователям.
+              {t('submission.moderationHint')}
             </Text>
           </>
         )}

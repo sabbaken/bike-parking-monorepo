@@ -1,15 +1,16 @@
+import { useTranslation } from '@bike-parking/i18n';
 import { myParkingQueryOptions } from '@bike-parking/queries';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback } from 'react';
 import { ActivityIndicator, Button, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { photoLabels, spotLabels } from '../../features/submissions/submission-labels';
 import { apiUrl } from '../../lib/api-url';
 import { usePalette } from '../../lib/appearance';
 import { authClient, sessionHeaders } from '../../lib/auth-client';
 
 export default function MySpotsScreen() {
+  const { t } = useTranslation();
   const session = authClient.useSession();
   const userId = session.data?.user.id;
   const palette = usePalette();
@@ -21,9 +22,9 @@ export default function MySpotsScreen() {
 
   return (
     <SafeAreaView style={styles.panel} edges={['top', 'left', 'right']}>
-      <Text accessibilityRole="header" style={[styles.title, { color: palette.text }]}>Мои места</Text>
+      <Text accessibilityRole="header" style={[styles.title, { color: palette.text }]}>{t('tabs.mySpots')}</Text>
       {!userId ? (
-        session.isPending ? <ActivityIndicator /> : <Button title="Войти" onPress={() => router.push('/sign-in')} />
+        session.isPending ? <ActivityIndicator /> : <Button title={t('common.signIn')} onPress={() => router.push('/sign-in')} />
       ) : parking.isPending ? <ActivityIndicator /> : (
         <FlatList
           data={parking.data?.pages.flatMap(({ spots }) => spots) ?? []}
@@ -31,17 +32,17 @@ export default function MySpotsScreen() {
           refreshing={parking.isRefetching}
           onRefresh={() => void parking.refetch()}
           contentContainerStyle={styles.list}
-          ListHeaderComponent={parking.isError ? <Button title="Не удалось загрузить. Повторить" onPress={() => void parking.refetch()} /> : undefined}
-          ListEmptyComponent={parking.isError ? undefined : <Text style={{ color: palette.secondary }}>Здесь появятся ваши парковки и результаты проверки.</Text>}
-          ListFooterComponent={parking.hasNextPage ? <Button title="Показать ещё" disabled={parking.isFetchingNextPage} onPress={() => void parking.fetchNextPage()} /> : undefined}
+          ListHeaderComponent={parking.isError ? <Button title={t('mySpots.loadFailed')} onPress={() => void parking.refetch()} /> : undefined}
+          ListEmptyComponent={parking.isError ? undefined : <Text style={{ color: palette.secondary }}>{t('mySpots.empty')}</Text>}
+          ListFooterComponent={parking.hasNextPage ? <Button title={t('common.showMore')} disabled={parking.isFetchingNextPage} onPress={() => void parking.fetchNextPage()} /> : undefined}
           renderItem={({ item }) => (
             <View style={[styles.card, { backgroundColor: palette.surface }]}>
-              <Text style={[styles.spotTitle, { color: palette.text }]}>Парковка №{item.number}</Text>
-              <Text style={{ color: palette.text }}>Место · {spotLabels[item.status]}</Text>
-              {item.photos.map((photo, index) => <Text key={photo.id} style={{ color: palette.secondary }}>Фото {index + 1} · {photoLabels[photo.status]}</Text>)}
+              <Text style={[styles.spotTitle, { color: palette.text }]}>{t('parking.numbered', { number: item.number })}</Text>
+              <Text style={{ color: palette.text }}>{t('mySpots.spotStatus', { status: t(`status.spot.${item.status}`) })}</Text>
+              {item.photos.map((photo, index) => <Text key={photo.id} style={{ color: palette.secondary }}>{t('mySpots.photoStatus', { number: index + 1, status: t(`status.photo.${photo.status}`) })}</Text>)}
               {item.status === 'published' && (
                 <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/parking/[id]', params: { id: item.id } })}>
-                  <Text style={[styles.link, { color: palette.accent }]}>Открыть карточку</Text>
+                  <Text style={[styles.link, { color: palette.accent }]}>{t('mySpots.open')}</Text>
                 </Pressable>
               )}
             </View>

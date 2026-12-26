@@ -1,4 +1,5 @@
 import type { Coordinates, MapMarker } from '@bike-parking/contracts';
+import { useTranslation } from '@bike-parking/i18n';
 import { mapQueryOptions } from '@bike-parking/queries';
 import { useQuery } from '@tanstack/react-query';
 import { GlassView, isLiquidGlassAvailable } from 'expo-glass-effect';
@@ -38,6 +39,7 @@ const animationTime = 1000;
 const touchPause = 2000;
 
 export default function MapScreen() {
+  const { t } = useTranslation();
   const lastRegion = useSelector((state: RootState) => state.settings.lastRegion);
   const toast = useSelector((state: RootState) => state.toast);
   const [initial] = useState(() => lastRegion ?? startRegion);
@@ -185,9 +187,9 @@ export default function MapScreen() {
       follow.current = { target: coords, position: coords, zoom: 16, movedAt: Date.now() };
       mapRef.current?.moveTo(coords, 16);
       setFollowing(true);
-      AccessibilityInfo.announceForAccessibility('Показана ваша позиция');
+      AccessibilityInfo.announceForAccessibility(t('map.centered'));
     } catch {
-      Alert.alert('Не удалось определить местоположение');
+      Alert.alert(t('location.failed'));
     } finally {
       setCentering(false);
     }
@@ -228,17 +230,17 @@ export default function MapScreen() {
       {toast ? <Toast message={toast} top={insets.top + 6} /> : zoomedOut ? (
         <View pointerEvents="none" style={[styles.hintPlace, { top: insets.top + 6 }]}>
           <GlassView style={[styles.hint, !glass && { backgroundColor: palette.background }]}>
-            <Text maxFontSizeMultiplier={2} style={[styles.hintText, { color: palette.text }]}>Приблизьте карту, чтобы увидеть парковки</Text>
+            <Text maxFontSizeMultiplier={2} style={[styles.hintText, { color: palette.text }]}>{t('map.zoomIn')}</Text>
           </GlassView>
         </View>
       ) : map.isError && (
         <Pressable accessibilityRole="button" onPress={() => void map.refetch()} style={[styles.retry, { top: insets.top + 6, backgroundColor: palette.background }]}>
-          <Text style={{ color: palette.text }}>Не удалось обновить карту. Повторить</Text>
+          <Text style={{ color: palette.text }}>{t('map.updateFailed')}</Text>
         </Pressable>
       )}
       <Pressable
         accessibilityRole="link"
-        accessibilityLabel="Данные парковок: OpenStreetMap"
+        accessibilityLabel={t('map.attribution')}
         hitSlop={8}
         onPress={() => void Linking.openURL('https://www.openstreetmap.org/copyright')}
         style={[styles.attribution, { bottom: tabBarInset + 6, backgroundColor: palette.background }]}
@@ -248,7 +250,7 @@ export default function MapScreen() {
       <View style={[styles.actions, { bottom: tabBarInset + attributionGap }]} pointerEvents="box-none">
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Моя позиция"
+          accessibilityLabel={t('location.mine')}
           accessibilityState={{ selected: following, busy: centering }}
           disabled={centering}
           onPress={() => void center()}
@@ -260,7 +262,7 @@ export default function MapScreen() {
           <View style={styles.addIcon}>
             <Image source={require('../../../assets/plus.svg')} style={styles.icon} />
           </View>
-          <Text maxFontSizeMultiplier={2} style={styles.addLabel}>Добавить парковку</Text>
+          <Text maxFontSizeMultiplier={2} style={styles.addLabel}>{t('map.addParking')}</Text>
         </Pressable>
       </View>
     </View>

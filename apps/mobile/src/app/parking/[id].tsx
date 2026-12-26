@@ -1,4 +1,5 @@
 import { submissionLimits, type Coordinates } from '@bike-parking/contracts';
+import { useTranslation } from '@bike-parking/i18n';
 import { photoAccessQueryOptions, spotQueryOptions } from '@bike-parking/queries';
 import { useQuery } from '@tanstack/react-query';
 import { GlassView, isLiquidGlassAvailable } from 'expo-glass-effect';
@@ -19,9 +20,9 @@ import type { RootState } from '../../state/store';
 const glass = isLiquidGlassAvailable();
 const sideInset = 16;
 const photoGap = 10;
-const sourceLabels = { osm: 'OpenStreetMap', user: 'пользователь приложения' };
 
 export default function SpotScreen() {
+  const { t } = useTranslation();
   const { id } = useLocalSearchParams<{ id: string }>();
   const spot = useQuery(spotQueryOptions(apiUrl, id));
   const session = authClient.useSession();
@@ -59,9 +60,9 @@ export default function SpotScreen() {
       {Platform.OS === 'android' && <View style={[styles.grabber, { backgroundColor: palette.border }]} />}
       <View style={styles.heading}>
         <Text maxFontSizeMultiplier={2} accessibilityRole="header" style={[styles.title, { color: palette.text }]}>
-          {data ? data.title ?? `Парковка №${data.number}` : 'Парковка'}
+          {data ? data.title ?? t('parking.numbered', { number: data.number }) : t('parking.title')}
         </Text>
-        <Pressable accessibilityRole="button" accessibilityLabel="Закрыть" hitSlop={7} onPress={() => router.back()}>
+        <Pressable accessibilityRole="button" accessibilityLabel={t('common.close')} hitSlop={7} onPress={() => router.back()}>
           <GlassView isInteractive style={[styles.close, glass ? styles.glass : { backgroundColor: palette.surface }]}>
             <Image source={require('../../../assets/close.svg')} tintColor={palette.text} style={styles.closeIcon} />
           </GlassView>
@@ -71,18 +72,18 @@ export default function SpotScreen() {
         <Text maxFontSizeMultiplier={2} style={[styles.address, { color: palette.text }]}>{data.address}</Text>
       )}
       {spot.isPending && (
-        <View accessible accessibilityRole="progressbar" accessibilityLabel="Загружаем парковку" style={[styles.photos, styles.loading]}>
+        <View accessible accessibilityRole="progressbar" accessibilityLabel={t('parking.loading')} style={[styles.photos, styles.loading]}>
           {[0, 1, 2].map((key) => <View key={key} style={photoStyle} />)}
         </View>
       )}
-      {spot.isError && <LoadError message="Не удалось загрузить парковку" onRetry={() => void spot.refetch()} />}
+      {spot.isError && <LoadError message={t('parking.loadFailed')} onRetry={() => void spot.refetch()} />}
       {data && (data.photos.length > 0 || canAddPhoto) && (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.photos}>
           {data.photos.map((photo, index) => (
             <Pressable
               key={photo.id}
               accessibilityRole="button"
-              accessibilityLabel={`Открыть фото ${index + 1} из ${data.photos.length}`}
+              accessibilityLabel={t('parking.openPhoto', { number: index + 1, total: data.photos.length })}
               onPress={() => router.push({ pathname: '/gallery/[id]', params: { id, photo: photo.id } })}
             >
               <Image cachePolicy="none" source={photo.thumbnailUrl} contentFit="cover" style={photoStyle} />
@@ -91,7 +92,7 @@ export default function SpotScreen() {
           {canAddPhoto && (
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Добавить фото"
+              accessibilityLabel={t('parking.addPhoto')}
               onPress={() => {
                 if (userId) router.push({ pathname: '/parking-camera', params: { spot: id } });
                 else router.push('/sign-in');
@@ -105,19 +106,19 @@ export default function SpotScreen() {
       )}
       {data?.source && (
         <Text maxFontSizeMultiplier={2} style={[styles.source, { color: palette.secondary }]}>
-          Источник: {sourceLabels[data.source]}
+          {t('parking.source', { source: data.source === 'osm' ? 'OpenStreetMap' : t('parking.userSource') })}
         </Text>
       )}
       {data && (
         <View style={styles.action}>
-          <PillButton label="Маршрут" icon={require('../../../assets/location-arrow.svg')} onPress={() => navigate(data.coordinates)} />
+          <PillButton label={t('parking.route')} icon={require('../../../assets/location-arrow.svg')} onPress={() => navigate(data.coordinates)} />
         </View>
       )}
       {data && admin && (
         <View style={styles.action}>
           {/* The editor takes the place of the sheet, so that going back leads to the map. */}
           <PillButton
-            label="Редактировать парковку"
+            label={t('parking.edit')}
             icon={require('../../../assets/pencil.svg')}
             secondary
             onPress={() => router.replace({ pathname: '/moderation/[id]', params: { id } })}

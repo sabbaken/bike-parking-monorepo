@@ -1,4 +1,5 @@
 import { MenuView } from '@expo/ui/community/menu';
+import { type Language, languages, useTranslation } from '@bike-parking/i18n';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useState } from 'react';
@@ -12,16 +13,12 @@ import { LoadError } from '../../features/parking/load-error';
 import { PillButton } from '../../features/parking/pill-button';
 import { usePalette } from '../../lib/appearance';
 import { authClient } from '../../lib/auth-client';
+import type { LanguageChoice } from '../../lib/language';
 import { canChooseNavigationApp, navigationApps } from '../../lib/navigation';
-import { type AppDispatch, type NavigationChoice, type RootState, setNavigationApp, setTheme, type Theme } from '../../state/store';
+import { type AppDispatch, type NavigationChoice, type RootState, setLanguage, setNavigationApp, setTheme, type Theme } from '../../state/store';
 
-const themes: { value: Theme; label: string }[] = [
-  { value: 'auto', label: 'Системная' },
-  { value: 'light', label: 'Светлая' },
-  { value: 'dark', label: 'Тёмная' },
-];
-
-const navigationChoices: { value: NavigationChoice; label: string }[] = [{ value: 'ask', label: 'Спрашивать' }, ...navigationApps];
+const themes: Theme[] = ['auto', 'light', 'dark'];
+const languageCodes = Object.keys(languages) as Language[];
 
 // The server asks for a recent sign-in before it deletes an account.
 const signInAgainCodes = ['SESSION_EXPIRED', 'SESSION_NOT_FRESH', 'UNAUTHORIZED'];
@@ -55,12 +52,19 @@ function MenuRow<T extends string>({ label, value, options, onChange }: MenuRowP
 }
 
 export default function SettingsScreen() {
+  const { t } = useTranslation();
   const session = authClient.useSession();
   const palette = usePalette();
   const insets = useSafeAreaInsets();
   const dispatch = useDispatch<AppDispatch>();
-  const { theme, navigationApp } = useSelector((state: RootState) => state.settings);
+  const { theme, language, navigationApp } = useSelector((state: RootState) => state.settings);
   const [pending, setPending] = useState<'logout' | 'remove'>();
+  const themeOptions = themes.map((value) => ({ value, label: t(`settings.themes.${value}`) }));
+  const languageOptions: { value: LanguageChoice; label: string }[] = [
+    { value: 'auto', label: t('settings.systemLanguage') },
+    ...languageCodes.map((value) => ({ value, label: languages[value] })),
+  ];
+  const navigationOptions: { value: NavigationChoice; label: string }[] = [{ value: 'ask', label: t('settings.askNavigationApp') }, ...navigationApps];
 
   async function remove() {
     setPending('remove');
@@ -68,16 +72,16 @@ export default function SettingsScreen() {
       const { error } = await authClient.deleteUser();
       if (error) {
         if (error.code && signInAgainCodes.includes(error.code)) {
-          Alert.alert('Подтвердите аккаунт', 'Войдите снова перед удалением аккаунта.', [
-            { text: 'Отмена', style: 'cancel' },
-            { text: 'Войти снова', onPress: () => void logout(true) },
+          Alert.alert(t('settings.confirmAccountTitle'), t('settings.confirmAccountBody'), [
+            { text: t('common.cancel'), style: 'cancel' },
+            { text: t('settings.signInAgain'), onPress: () => void logout(true) },
           ]);
           return;
         }
         throw new Error(error.code);
       }
     } catch {
-      Alert.alert('Не удалось удалить аккаунт', 'Проверьте подключение и повторите.');
+      Alert.alert(t('settings.deleteFailed'), t('common.checkConnection'));
     } finally {
       setPending(undefined);
     }
@@ -90,23 +94,23 @@ export default function SettingsScreen() {
       if (error) throw new Error(error.code);
       if (signInAgain) router.push('/sign-in');
     } catch {
-      Alert.alert('Не удалось выйти', 'Проверьте подключение и повторите.');
+      Alert.alert(t('settings.signOutFailed'), t('common.checkConnection'));
     } finally {
       setPending(undefined);
     }
   }
 
   function confirmRemoval() {
-    Alert.alert('Удалить аккаунт?', 'Ваши фотографии и парковки на проверке будут удалены. Опубликованные парковки останутся на карте без имени автора.', [
-      { text: 'Отмена', style: 'cancel' },
-      { text: 'Удалить', style: 'destructive', onPress: () => void remove() },
+    Alert.alert(t('settings.deleteTitle'), t('settings.deleteBody'), [
+      { text: t('common.cancel'), style: 'cancel' },
+      { text: t('settings.delete'), style: 'destructive', onPress: () => void remove() },
     ]);
   }
 
   const user = session.data?.user;
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
-      <Text maxFontSizeMultiplier={1.5} accessibilityRole="header" style={[styles.title, { color: palette.text }]}>Настройки</Text>
+      <Text maxFontSizeMultiplier={1.5} accessibilityRole="header" style={[styles.title, { color: palette.text }]}>{t('tabs.settings')}</Text>
       <ScrollView
         alwaysBounceVertical={false}
         contentInsetAdjustmentBehavior="never"
@@ -114,37 +118,38 @@ export default function SettingsScreen() {
         contentContainerStyle={[styles.body, { paddingBottom: (Platform.OS === 'ios' ? insets.bottom : 0) + 20 }]}
       >
         {user ? (
-          <ListGroup title="Аккаунт">
+          <ListGroup title={t('settings.account')}>
             <View style={styles.account}>
               <Avatar uri={user.image} name={user.name} />
               <Text maxFontSizeMultiplier={2} style={[styles.name, { color: palette.text }]}>{user.name}</Text>
             </View>
           </ListGroup>
         ) : session.isPending ? <ActivityIndicator color={palette.secondary} /> : session.error ? (
-          <LoadError message="Не удалось загрузить аккаунт" onRetry={() => void session.refetch()} />
+          <LoadError message={t('settings.accountLoadFailed')} onRetry={() => void session.refetch()} />
         ) : (
           <View style={[styles.guest, { backgroundColor: palette.surface }]}>
-            <Text maxFontSizeMultiplier={2} style={[styles.hint, { color: palette.text }]}>Войдите, чтобы добавлять парковки на общую карту.</Text>
-            <PillButton label="Войти" onPress={() => router.push('/sign-in')} />
+            <Text maxFontSizeMultiplier={2} style={[styles.hint, { color: palette.text }]}>{t('settings.signInHint')}</Text>
+            <PillButton label={t('common.signIn')} onPress={() => router.push('/sign-in')} />
           </View>
         )}
         <ListGroup>
-          <MenuRow label="Тема" value={theme} options={themes} onChange={(value) => dispatch(setTheme(value))} />
+          <MenuRow label={t('settings.theme')} value={theme} options={themeOptions} onChange={(value) => dispatch(setTheme(value))} />
+          <MenuRow label={t('settings.language')} value={language} options={languageOptions} onChange={(value) => dispatch(setLanguage(value))} />
           {canChooseNavigationApp && (
-            <MenuRow label="Карты для маршрутов" value={navigationApp} options={navigationChoices} onChange={(value) => dispatch(setNavigationApp(value))} />
+            <MenuRow label={t('settings.navigationApp')} value={navigationApp} options={navigationOptions} onChange={(value) => dispatch(setNavigationApp(value))} />
           )}
         </ListGroup>
         {legalLinks.length > 0 && (
-          <ListGroup title="Документы">
-            {legalLinks.map(({ label, url }) => (
-              <ListRow key={label} role="link" label={label} chevron onPress={() => void Linking.openURL(url)} />
+          <ListGroup title={t('settings.documents')}>
+            {legalLinks.map(({ id, url }) => (
+              <ListRow key={id} role="link" label={t(`legal.${id}`)} chevron onPress={() => void Linking.openURL(url)} />
             ))}
           </ListGroup>
         )}
         {user && (
           <ListGroup>
-            <ListRow label="Выйти" disabled={!!pending} busy={pending === 'logout'} onPress={() => void logout()} />
-            <ListRow label="Удалить аккаунт" danger disabled={!!pending} busy={pending === 'remove'} onPress={confirmRemoval} />
+            <ListRow label={t('settings.signOut')} disabled={!!pending} busy={pending === 'logout'} onPress={() => void logout()} />
+            <ListRow label={t('settings.deleteAccount')} danger disabled={!!pending} busy={pending === 'remove'} onPress={confirmRemoval} />
           </ListGroup>
         )}
       </ScrollView>

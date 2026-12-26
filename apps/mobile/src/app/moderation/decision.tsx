@@ -1,4 +1,5 @@
 import { coordinatesSchema, distanceMeters, type ModerationReview } from '@bike-parking/contracts';
+import { useTranslation } from '@bike-parking/i18n';
 import { ApiError, moderationDecisionOptions, moderationKeys, moderationReviewOptions, parkingKeys } from '@bike-parking/queries';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { router, useLocalSearchParams, usePreventRemove } from 'expo-router';
@@ -7,7 +8,6 @@ import { ActivityIndicator, Keyboard, KeyboardAvoidingView, Platform, ScrollView
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { MapPin, NativeMapRef } from '../../features/map/native-map';
 import { isActiveAdmin } from '../../features/moderation/access';
-import { actionLabels } from '../../features/moderation/labels';
 import { meters, oldPlaceColor } from '../../features/moderation/review-points';
 import { LoadError } from '../../features/parking/load-error';
 import { ParkingPinMap, pinZoom } from '../../features/submissions/parking-pin-map';
@@ -25,6 +25,7 @@ type Params = {
 
 // Only a coordinate fix needs a form. Other decisions are made on the review screen.
 export default function ModerationDecisionScreen() {
+  const { t } = useTranslation();
   const params = useLocalSearchParams<Params>();
   const { data: session, isPending: sessionPending } = authClient.useSession();
   const admin = isActiveAdmin(session?.user);
@@ -36,17 +37,18 @@ export default function ModerationDecisionScreen() {
   if (admin && review.data) return <DecisionForm revision={Number(params.revision)} spot={review.data.spot} />;
   return (
     <View style={styles.screen}>
-      <ScreenHeader title={actionLabels.edit_coordinates} cancel={{ label: 'Отмена', onPress: () => router.back() }} />
+      <ScreenHeader title={t('moderation.actions.editCoordinates')} cancel={{ label: t('common.cancel'), onPress: () => router.back() }} />
       <View style={styles.center}>
         {sessionPending || (admin && review.isPending) ? <ActivityIndicator color={palette.secondary} />
-          : admin ? <LoadError message="Не удалось загрузить заявку" onRetry={() => void review.refetch()} />
-            : <Text maxFontSizeMultiplier={2} style={[styles.text, { color: palette.secondary }]}>Нужен доступ администратора.</Text>}
+          : admin ? <LoadError message={t('moderation.loadFailed')} onRetry={() => void review.refetch()} />
+            : <Text maxFontSizeMultiplier={2} style={[styles.text, { color: palette.secondary }]}>{t('moderation.adminOnly')}</Text>}
       </View>
     </View>
   );
 }
 
 function DecisionForm({ revision, spot }: { revision: number; spot: ModerationReview['spot'] }) {
+  const { t } = useTranslation();
   const queryClient = useQueryClient();
   const mutation = useMutation(moderationDecisionOptions(apiUrl, sessionHeaders));
   const pending = mutation.isPending;
@@ -61,7 +63,7 @@ function DecisionForm({ revision, spot }: { revision: number; spot: ModerationRe
   const settledAt = useRef(0);
   const [typing, setTyping] = useState(false);
   const [oldPlace] = useState<MapPin[]>([
-    { id: 'old', coordinates: spot.coordinates, label: 'P', title: 'Старое место', color: oldPlaceColor },
+    { id: 'old', coordinates: spot.coordinates, label: 'P', title: t('moderation.oldPlace'), color: oldPlaceColor },
   ]);
   const [latitude, setLatitude] = useState(String(spot.coordinates.latitude));
   const [longitude, setLongitude] = useState(String(spot.coordinates.longitude));
@@ -109,9 +111,9 @@ function DecisionForm({ revision, spot }: { revision: number; spot: ModerationRe
     // On iOS the scroll view makes room for the keyboard itself.
     <KeyboardAvoidingView style={styles.screen} behavior="padding" enabled={Platform.OS === 'android'}>
       <ScreenHeader
-        title={actionLabels.edit_coordinates}
-        cancel={{ label: 'Отмена', disabled: pending, onPress: () => router.back() }}
-        confirm={{ label: 'Сохранить', icon: 'checkmark', disabled: !canSubmit, busy: pending, onPress: () => void submit() }}
+        title={t('moderation.actions.editCoordinates')}
+        cancel={{ label: t('common.cancel'), disabled: pending, onPress: () => router.back() }}
+        confirm={{ label: t('common.save'), icon: 'checkmark', disabled: !canSubmit, busy: pending, onPress: () => void submit() }}
       />
       {/* The map stays out of the scroll view, which would take vertical drags away from it on Android. The keyboard needs its place. */}
       <View style={typing && styles.covered} pointerEvents={pending ? 'none' : 'auto'}>
@@ -133,20 +135,22 @@ function DecisionForm({ revision, spot }: { revision: number; spot: ModerationRe
       >
         {failed && (
           <Text maxFontSizeMultiplier={2} accessibilityLiveRegion="polite" style={[styles.text, { color: palette.danger }]}>
-            {conflict ? 'Заявка изменилась. Закройте форму и проверьте актуальные данные.' : 'Не удалось сохранить решение. Повторите.'}
+            {conflict ? t('moderation.formConflict') : t('moderation.saveFailedRetry')}
           </Text>
         )}
         {position.success && (
           <View style={styles.shift}>
             <View style={[styles.dot, { backgroundColor: oldPlaceColor }]} />
             <Text maxFontSizeMultiplier={2} style={[labelStyle, styles.shiftText]}>
-              Старое место · {changed ? `сдвиг ${meters(oldPlace[0].coordinates, position.data)}` : 'без сдвига'}
+              {changed
+                ? t('moderation.oldPlaceShifted', { distance: meters(oldPlace[0].coordinates, position.data) })
+                : t('moderation.oldPlaceUnchanged')}
             </Text>
           </View>
         )}
         {[
-          { label: 'Широта', value: latitude, change: setLatitude },
-          { label: 'Долгота', value: longitude, change: setLongitude },
+          { label: t('moderation.latitude'), value: latitude, change: setLatitude },
+          { label: t('moderation.longitude'), value: longitude, change: setLongitude },
         ].map(({ label, value, change }) => (
           <View key={label} style={styles.field}>
             <Text maxFontSizeMultiplier={2} style={labelStyle}>{label}</Text>

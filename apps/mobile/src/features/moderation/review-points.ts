@@ -1,4 +1,5 @@
 import { distanceMeters, type Coordinates, type ModerationReview } from '@bike-parking/contracts';
+import { i18n } from '@bike-parking/i18n';
 import type { MapPin } from '../map/native-map';
 import type { MapRegion } from '../../state/store';
 
@@ -6,7 +7,9 @@ export const oldPlaceColor = '#6b7280';
 
 export function meters(a: Coordinates, b: Coordinates) {
   const distance = distanceMeters(a, b);
-  return distance < 1_000 ? `${Math.round(distance)} м` : `${(distance / 1_000).toFixed(1).replace('.', ',')} км`;
+  return distance < 1_000
+    ? i18n.t('common.meters', { value: Math.round(distance) })
+    : i18n.t('common.kilometers', { value: distance / 1_000 });
 }
 
 // The points that a moderator compares. Each has a line in the legend.
@@ -16,10 +19,10 @@ export function reviewPoints({ coordinates, originalCoordinates: original, submi
     points.push({
       id: 'author',
       coordinates: { latitude: author.latitude, longitude: author.longitude },
-      label: 'А',
-      title: 'Автор при отправке',
+      label: i18n.t('moderation.points.authorPin'),
+      title: i18n.t('moderation.points.author'),
       color: '#c2410c',
-      detail: `${meters(author, original)} до предложенного места, точность ±${Math.round(author.accuracy)} м`,
+      detail: i18n.t('moderation.points.authorDetail', { distance: meters(author, original), accuracy: Math.round(author.accuracy) }),
     });
   }
   if (distanceMeters(original, coordinates) >= 0.5) {
@@ -27,12 +30,12 @@ export function reviewPoints({ coordinates, originalCoordinates: original, submi
       id: 'original',
       coordinates: original,
       label: 'P',
-      title: 'Изначальное место',
+      title: i18n.t('moderation.points.original'),
       color: oldPlaceColor,
-      detail: `${meters(original, coordinates)} от текущего`,
+      detail: i18n.t('moderation.points.originalDetail', { distance: meters(original, coordinates) }),
     });
   }
-  points.push({ id: 'current', coordinates, label: 'P', title: 'Место парковки', color: '#1d7a3e' });
+  points.push({ id: 'current', coordinates, label: 'P', title: i18n.t('moderation.points.current'), color: '#1d7a3e' });
   return points;
 }
 

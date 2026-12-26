@@ -1,4 +1,5 @@
 import type { Contribution } from '@bike-parking/contracts';
+import { i18n, useTranslation } from '@bike-parking/i18n';
 import { authorProfileOptions, moderationKeys, userStatusMutationOptions } from '@bike-parking/queries';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
@@ -12,23 +13,17 @@ import { ListGroup, ListRow } from '../parking/list-group';
 import { LoadError } from '../parking/load-error';
 import { isActiveAdmin } from './access';
 
-function plural(count: number, one: string, few: string, many: string) {
-  const tens = count % 100;
-  const ones = count % 10;
-  const form = tens > 10 && tens < 20 ? many : ones === 1 ? one : ones > 1 && ones < 5 ? few : many;
-  return `${count} ${form}`;
-}
-
 function accountAge(createdAt: string) {
   const days = Math.floor((Date.now() - Date.parse(createdAt)) / 86_400_000);
-  if (days < 1) return 'Аккаунт создан сегодня';
-  if (days < 30) return `Аккаунту ${plural(days, 'день', 'дня', 'дней')}`;
-  if (days < 365) return `Аккаунту ${plural(Math.floor(days / 30), 'месяц', 'месяца', 'месяцев')}`;
-  return `Аккаунту ${plural(Math.floor(days / 365), 'год', 'года', 'лет')}`;
+  if (days < 1) return i18n.t('author.createdToday');
+  if (days < 30) return i18n.t('author.ageDays', { count: days });
+  if (days < 365) return i18n.t('author.ageMonths', { count: Math.floor(days / 30) });
+  return i18n.t('author.ageYears', { count: Math.floor(days / 365) });
 }
 
 /** Who has sent the parking, how good their submissions are, and the way to block them. */
 export function AuthorCard({ id, link = false }: { id: string; link?: boolean }) {
+  const { t } = useTranslation();
   const { data: session } = authClient.useSession();
   const palette = usePalette();
   const queryClient = useQueryClient();
@@ -39,28 +34,28 @@ export function AuthorCard({ id, link = false }: { id: string; link?: boolean })
   const status = useMutation({
     ...userStatusMutationOptions(apiUrl, sessionHeaders),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: moderationKeys.all }),
-    onError: () => Alert.alert('Не удалось изменить доступ', 'Повторите попытку.'),
+    onError: () => Alert.alert(t('author.accessFailed'), t('common.tryAgain')),
   });
   if (!profile.data) {
     return profile.isError
-      ? <LoadError message="Не удалось загрузить автора" onRetry={() => void profile.refetch()} />
+      ? <LoadError message={t('author.loadFailed')} onRetry={() => void profile.refetch()} />
       : <ActivityIndicator color={palette.secondary} />;
   }
   const author = profile.data;
   const blocked = author.status === 'blocked';
 
   function confirmBlock() {
-    Alert.alert('Заблокировать пользователя?', 'Он не сможет добавлять парковки и фото. Уже отправленные заявки останутся.', [
-      { text: 'Отмена', style: 'cancel' },
-      { text: 'Заблокировать', style: 'destructive', onPress: () => status.mutate({ id, status: 'blocked' }) },
+    Alert.alert(t('author.blockTitle'), t('author.blockBody'), [
+      { text: t('common.cancel'), style: 'cancel' },
+      { text: t('author.block'), style: 'destructive', onPress: () => status.mutate({ id, status: 'blocked' }) },
     ]);
   }
 
   return (
-    <ListGroup title="Автор">
+    <ListGroup title={t('author.title')}>
       <Pressable
         accessibilityRole={link ? 'button' : undefined}
-        accessibilityHint={link ? 'Открывает профиль автора' : undefined}
+        accessibilityHint={link ? t('author.openProfile') : undefined}
         disabled={!link}
         onPress={() => router.push({ pathname: '/moderation/user/[id]', params: { id } })}
         style={({ pressed }) => [styles.person, pressed && { backgroundColor: palette.border }]}
@@ -70,17 +65,17 @@ export function AuthorCard({ id, link = false }: { id: string; link?: boolean })
           <Text maxFontSizeMultiplier={2} style={[styles.name, { color: palette.text }]}>{author.name}</Text>
           <Text maxFontSizeMultiplier={2} style={[styles.detail, { color: palette.secondary }]}>{author.nickname}</Text>
           <Text maxFontSizeMultiplier={2} style={[styles.detail, { color: palette.secondary }]}>{accountAge(author.createdAt)}</Text>
-          {blocked && <Text maxFontSizeMultiplier={2} style={[styles.detail, styles.strong, { color: palette.danger }]}>Заблокирован</Text>}
+          {blocked && <Text maxFontSizeMultiplier={2} style={[styles.detail, styles.strong, { color: palette.danger }]}>{t('author.blocked')}</Text>}
         </View>
         {link && <Image source={require('../../../assets/chevron-right.svg')} tintColor={palette.secondary} style={styles.chevron} />}
       </Pressable>
       <View style={styles.stats}>
-        <Stat title="Парковки" value={author.spots} />
-        <Stat title="Фото" value={author.photos} />
+        <Stat title={t('moderation.spots')} value={author.spots} />
+        <Stat title={t('photos.title')} value={author.photos} />
       </View>
       {/* The server refuses to block administrators, which includes the moderator's own account. */}
       <ListRow
-        label={blocked ? 'Разблокировать' : 'Заблокировать'}
+        label={blocked ? t('author.unblock') : t('author.block')}
         icon={blocked ? require('../../../assets/check.svg') : require('../../../assets/block.svg')}
         danger={!blocked}
         disabled={author.role === 'admin' || status.isPending}
@@ -93,6 +88,7 @@ export function AuthorCard({ id, link = false }: { id: string; link?: boolean })
 
 // The share of accepted submissions among the reviewed ones.
 function Stat({ title, value: { total, pending, accepted } }: { title: string; value: Contribution }) {
+  const { t } = useTranslation();
   const palette = usePalette();
   const reviewed = total - pending;
   const percent = reviewed ? Math.round(accepted / reviewed * 100) : undefined;
@@ -100,9 +96,9 @@ function Stat({ title, value: { total, pending, accepted } }: { title: string; v
   return (
     <View accessible style={styles.grow}>
       <Text maxFontSizeMultiplier={2} style={[styles.detail, { color: palette.secondary }]}>{title}</Text>
-      <Text maxFontSizeMultiplier={2} style={[styles.percent, { color }]}>{percent === undefined ? 'Нет решений' : `${percent}% одобрено`}</Text>
+      <Text maxFontSizeMultiplier={2} style={[styles.percent, { color }]}>{percent === undefined ? t('author.noDecisions') : t('author.accepted', { percent })}</Text>
       <Text maxFontSizeMultiplier={2} style={[styles.detail, { color: palette.secondary }]}>
-        Всего {total}{pending > 0 && ` · на проверке ${pending}`}
+        {pending > 0 ? t('author.totalPending', { total, pending }) : t('author.total', { total })}
       </Text>
     </View>
   );

@@ -1,4 +1,5 @@
 import type { ModerationFilter, ModerationKind } from '@bike-parking/contracts';
+import { useTranslation } from '@bike-parking/i18n';
 import { moderationQueueOptions } from '@bike-parking/queries';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { useFocusEffect } from 'expo-router';
@@ -14,6 +15,7 @@ import { usePalette } from '../../lib/appearance';
 import { authClient, sessionHeaders } from '../../lib/auth-client';
 
 export default function ModerationQueueScreen() {
+  const { t } = useTranslation();
   const { data: session, isPending: sessionPending } = authClient.useSession();
   const admin = isActiveAdmin(session?.user);
   const [kind, setKind] = useState<ModerationKind>('spot');
@@ -34,26 +36,26 @@ export default function ModerationQueueScreen() {
   if (!admin) {
     return (
       <View style={styles.center}>
-        <Text maxFontSizeMultiplier={2} style={[styles.message, { color: palette.secondary }]}>Нужен доступ администратора.</Text>
+        <Text maxFontSizeMultiplier={2} style={[styles.message, { color: palette.secondary }]}>{t('moderation.adminOnly')}</Text>
       </View>
     );
   }
 
   const items = queue.data?.pages.flatMap((page) => page.items) ?? [];
   const reload = () => void refetch();
-  const error = <LoadError message="Не удалось загрузить заявки" onRetry={reload} />;
+  const error = <LoadError message={t('moderation.queueLoadFailed')} onRetry={reload} />;
 
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
-      <Text maxFontSizeMultiplier={1.5} accessibilityRole="header" style={[styles.heading, { color: palette.text }]}>Модерация</Text>
+      <Text maxFontSizeMultiplier={1.5} accessibilityRole="header" style={[styles.heading, { color: palette.text }]}>{t('tabs.moderation')}</Text>
       <View style={styles.filters}>
         <View style={styles.choices}>
-          <Choice label="Парковки" selected={kind === 'spot'} onPress={() => setKind('spot')} />
-          <Choice label="Фото" selected={kind === 'photo'} onPress={() => setKind('photo')} />
+          <Choice label={t('moderation.spots')} selected={kind === 'spot'} onPress={() => setKind('spot')} />
+          <Choice label={t('photos.title')} selected={kind === 'photo'} onPress={() => setKind('photo')} />
         </View>
         <View style={styles.choices}>
-          <Choice label="На проверке" selected={filter === 'pending'} onPress={() => setFilter('pending')} />
-          <Choice label="Все заявки" selected={filter === 'all'} onPress={() => setFilter('all')} />
+          <Choice label={t('moderation.pendingOnly')} selected={filter === 'pending'} onPress={() => setFilter('pending')} />
+          <Choice label={t('moderation.all')} selected={filter === 'all'} onPress={() => setFilter('all')} />
         </View>
       </View>
       {queue.isPending ? <View style={styles.center}><ActivityIndicator color={palette.secondary} /></View> : (
@@ -74,15 +76,15 @@ export default function ModerationQueueScreen() {
           ListEmptyComponent={
             <View style={styles.center}>
               {queue.isError ? error : (
-                <Text maxFontSizeMultiplier={2} style={[styles.message, { color: palette.secondary }]}>В этой очереди пока нет заявок.</Text>
+                <Text maxFontSizeMultiplier={2} style={[styles.message, { color: palette.secondary }]}>{t('moderation.queueEmpty')}</Text>
               )}
             </View>
           }
           ListFooterComponent={queue.isFetchNextPageError ? (
-            <LoadError message="Не удалось загрузить продолжение" onRetry={() => void queue.fetchNextPage()} />
+            <LoadError message={t('moderation.moreLoadFailed')} onRetry={() => void queue.fetchNextPage()} />
           ) : queue.hasNextPage ? (
             <PillButton
-              label={queue.isFetchingNextPage ? 'Загружаем…' : 'Показать ещё'}
+              label={queue.isFetchingNextPage ? t('common.loadingMore') : t('common.showMore')}
               secondary
               disabled={queue.isFetchingNextPage}
               onPress={() => void queue.fetchNextPage()}

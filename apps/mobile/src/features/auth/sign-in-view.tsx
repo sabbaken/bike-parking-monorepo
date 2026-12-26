@@ -1,4 +1,5 @@
 import type { AuthProvider } from '@bike-parking/contracts';
+import { useTranslation } from '@bike-parking/i18n';
 import { Image } from 'expo-image';
 import { Fragment, useState } from 'react';
 import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -18,6 +19,7 @@ interface Props {
 }
 
 export function SignInView({ callbackURL, onSuccess, onSkip }: Props) {
+  const { t } = useTranslation();
   const [pending, setPending] = useState<AuthProvider>();
   const [error, setError] = useState<string>();
 
@@ -27,26 +29,26 @@ export function SignInView({ callbackURL, onSuccess, onSkip }: Props) {
     try {
       const result = await authClient.signIn.social({ provider, callbackURL, errorCallbackURL: callbackURL });
       if (result.error) {
-        setError('Не удалось войти. Проверьте подключение и повторите.');
+        setError(t('auth.failed'));
         return;
       }
       const session = await authClient.getSession();
       if (session.data) onSuccess();
-      else if (session.error) setError('Не удалось подтвердить вход. Повторите.');
+      else if (session.error) setError(t('auth.notConfirmed'));
     } catch {
-      setError('Не удалось войти. Проверьте подключение и повторите.');
+      setError(t('auth.failed'));
     } finally {
       setPending(undefined);
     }
   }
 
   return (
-    <WelcomeLayout title="Велопарковки рядом" onSkip={onSkip}>
+    <WelcomeLayout title={t('auth.title')} onSkip={onSkip}>
       {error && <Text maxFontSizeMultiplier={maxFontScale} accessibilityLiveRegion="polite" style={styles.error}>{error}</Text>}
       {providers.map(({ id, name, logo }) => (
         <WelcomeButton
           key={id}
-          label={pending === id ? `Открываем ${name}…` : `Продолжить с ${name}`}
+          label={pending === id ? t('auth.opening', { provider: name }) : t('auth.continueWith', { provider: name })}
           icon={<Image source={logo} style={styles.logo} contentFit="contain" />}
           disabled={!!pending}
           busy={pending === id}
@@ -55,11 +57,11 @@ export function SignInView({ callbackURL, onSuccess, onSkip }: Props) {
       ))}
       {legalLinks.length > 0 && (
         <View style={styles.legal}>
-          {legalLinks.map(({ label, url }, index) => (
-            <Fragment key={label}>
-              {index > 0 && <Text maxFontSizeMultiplier={maxFontScale} style={styles.legalText}> и </Text>}
+          {legalLinks.map(({ id, url }, index) => (
+            <Fragment key={id}>
+              {index > 0 && <Text maxFontSizeMultiplier={maxFontScale} style={styles.legalText}>{` ${t('legal.and')} `}</Text>}
               <Pressable accessibilityRole="link" hitSlop={{ top: 12, bottom: 12 }} onPress={() => void Linking.openURL(url)}>
-                <Text maxFontSizeMultiplier={maxFontScale} style={styles.legalText}>{label}</Text>
+                <Text maxFontSizeMultiplier={maxFontScale} style={styles.legalText}>{t(`legal.${id}`)}</Text>
               </Pressable>
             </Fragment>
           ))}

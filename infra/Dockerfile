@@ -5,9 +5,11 @@ ENV PATH=/pnpm:$PATH
 RUN npm install --global pnpm@12.14.0
 
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+COPY patches patches
 COPY apps/api/package.json apps/api/package.json
 COPY apps/mobile/package.json apps/mobile/package.json
 COPY packages/contracts/package.json packages/contracts/package.json
+COPY packages/i18n/package.json packages/i18n/package.json
 COPY packages/queries/package.json packages/queries/package.json
 RUN pnpm --filter @bike-parking/api... install --frozen-lockfile
 COPY apps/api apps/api

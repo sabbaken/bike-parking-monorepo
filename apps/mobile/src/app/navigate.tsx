@@ -1,3 +1,4 @@
+import { useTranslation } from '@bike-parking/i18n';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
@@ -14,6 +15,7 @@ const icons = {
 
 // Android opens Google Maps right away, so this sheet is only shown on iOS.
 export default function NavigateScreen() {
+  const { t } = useTranslation();
   const { latitude, longitude } = useLocalSearchParams<{ latitude: string; longitude: string }>();
   const dispatch = useDispatch<AppDispatch>();
   const palette = usePalette();
@@ -27,13 +29,13 @@ export default function NavigateScreen() {
 
   return (
     <ScrollView alwaysBounceVertical={false} contentContainerStyle={styles.body}>
-      <Text maxFontSizeMultiplier={2} accessibilityRole="header" style={[styles.title, { color: palette.text }]}>Где открыть маршрут?</Text>
+      <Text maxFontSizeMultiplier={2} accessibilityRole="header" style={[styles.title, { color: palette.text }]}>{t('navigation.title')}</Text>
       {navigationApps.map(({ value, label }) => (
         <PillButton key={value} label={label} icon={icons[value]} originalIcon secondary onPress={() => open(value)} />
       ))}
       <View style={styles.always}>
-        <Text maxFontSizeMultiplier={2} style={[styles.label, { color: palette.text }]}>Всегда открывать в этих картах</Text>
-        <Switch accessibilityLabel="Всегда открывать в этих картах" value={always} onValueChange={setAlways} />
+        <Text maxFontSizeMultiplier={2} style={[styles.label, { color: palette.text }]}>{t('navigation.always')}</Text>
+        <Switch accessibilityLabel={t('navigation.always')} value={always} onValueChange={setAlways} />
       </View>
     </ScrollView>
   );

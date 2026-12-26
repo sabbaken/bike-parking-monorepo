@@ -1,4 +1,5 @@
 import { submissionLimits } from '@bike-parking/contracts';
+import { useTranslation } from '@bike-parking/i18n';
 import { addPhotoMutationOptions, ApiError, parkingKeys } from '@bike-parking/queries';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { CameraView, useCameraPermissions } from 'expo-camera';
@@ -13,13 +14,14 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useDispatch, useSelector } from 'react-redux';
 import { maxFontScale, WelcomeButton, welcomeBackground } from '../features/auth/welcome-layout';
 import { deleteDraftPhoto, photoForm } from '../features/submissions/draft-files';
-import { submissionMessages } from '../features/submissions/submission-labels';
+import { submissionMessage } from '../features/submissions/submission-labels';
 import { apiUrl } from '../lib/api-url';
 import { sessionHeaders } from '../lib/auth-client';
 import { confirmPhoto, type DraftPhoto } from '../state/parking-draft';
 import { store, type RootState } from '../state/store';
 
 export default function ParkingCameraScreen() {
+  const { t } = useTranslation();
   const focused = useIsFocused();
   const insets = useSafeAreaInsets();
   const draftKey = useSelector((state: RootState) => state.parkingDraft?.key);
@@ -75,7 +77,7 @@ export default function ParkingCameraScreen() {
       }
       if (new File(image.uri).size > submissionLimits.photoBytes) {
         deleteDraftPhoto(captured);
-        Alert.alert('Снимок слишком большой', 'Размер снимка должен быть не больше 12 МиБ.');
+        Alert.alert(t('camera.tooLargeTitle'), t('camera.tooLargeBody'));
         return;
       }
       pendingPhoto.current = captured;
@@ -84,7 +86,7 @@ export default function ParkingCameraScreen() {
       setReady(false);
       setPhoto(captured);
     } catch {
-      if (mounted.current) Alert.alert('Не удалось сделать снимок');
+      if (mounted.current) Alert.alert(t('camera.captureFailed'));
     } finally {
       captureLock.current = false;
       if (mounted.current) setCapturing(false);
@@ -107,19 +109,19 @@ export default function ParkingCameraScreen() {
       void queryClient.invalidateQueries({ queryKey: parkingKeys.all });
       allowRemoval();
       router.back();
-      Alert.alert('Фото отправлено', 'Оно появится в карточке парковки после проверки.');
+      Alert.alert(t('camera.sentTitle'), t('camera.sentBody'));
     } catch (error) {
       uploadLock.current = false;
       setSending(false);
       // The parking may have reached its limit in the meantime.
       void queryClient.invalidateQueries({ queryKey: parkingKeys.all });
       if (error instanceof ApiError && error.status === 401) {
-        Alert.alert('Сессия истекла', 'Войдите снова и повторите отправку.');
+        Alert.alert(t('common.sessionExpired'), t('camera.signInAgain'));
         router.push('/sign-in');
         return;
       }
-      const message = error instanceof ApiError && error.code ? submissionMessages[error.code] : undefined;
-      Alert.alert('Не удалось отправить фото', message ?? 'Проверьте подключение и повторите.');
+      const message = error instanceof ApiError ? submissionMessage(error.code) : undefined;
+      Alert.alert(t('camera.sendFailed'), message ?? t('common.checkConnection'));
     }
   }
 
@@ -143,15 +145,15 @@ export default function ParkingCameraScreen() {
       <View style={[styles.screen, styles.permission, { paddingTop: insets.top, paddingBottom: insets.bottom + 28 }]}>
         <StatusBar style="light" />
         <Text maxFontSizeMultiplier={maxFontScale} style={styles.message}>
-          {available ? 'Доступ к камере нужен, чтобы сделать снимок парковки.' : 'Откройте камеру из черновика парковки.'}
+          {available ? t('camera.accessNeeded') : t('camera.noDraft')}
         </Text>
         {available && !!permission && (
-          <WelcomeButton label={permission.canAskAgain ? 'Разрешить доступ' : 'Открыть настройки'} onPress={() => {
+          <WelcomeButton label={permission.canAskAgain ? t('common.allowAccess') : t('camera.openSettings')} onPress={() => {
             const action = permission.canAskAgain ? requestPermission : Linking.openSettings;
-            void action().catch(() => Alert.alert('Не удалось открыть настройки камеры'));
+            void action().catch(() => Alert.alert(t('camera.settingsFailed')));
           }} />
         )}
-        <BarButton label="Отмена" onPress={() => router.back()} />
+        <BarButton label={t('common.cancel')} onPress={() => router.back()} />
       </View>
     );
   }
@@ -161,27 +163,27 @@ export default function ParkingCameraScreen() {
       <StatusBar style="light" />
       <View style={styles.preview}>
         {photo ? (
-          <Image accessible accessibilityLabel="Сделанный снимок" source={photo.uri} cachePolicy="none" contentFit="contain" style={styles.preview} />
+          <Image accessible accessibilityLabel={t('camera.captured')} source={photo.uri} cachePolicy="none" contentFit="contain" style={styles.preview} />
         ) : focused && active && (
           <CameraView ref={camera} style={styles.preview} onCameraReady={() => setReady(true)}
-            onMountError={() => Alert.alert('Не удалось открыть камеру')} />
+            onMountError={() => Alert.alert(t('camera.openFailed'))} />
         )}
       </View>
       <View style={[styles.bar, { marginBottom: insets.bottom }]}>
         {sending ? (
-          <ActivityIndicator accessibilityLabel="Отправляем фото" color="#fff" style={styles.preview} />
+          <ActivityIndicator accessibilityLabel={t('camera.sending')} color="#fff" style={styles.preview} />
         ) : photo ? (
           <>
-            <BarButton label="Переснять" onPress={retake} />
-            <BarButton label={spot ? 'Отправить на проверку' : 'Использовать фото'} wraps onPress={confirm} />
+            <BarButton label={t('camera.retake')} onPress={retake} />
+            <BarButton label={spot ? t('camera.sendForReview') : t('camera.usePhoto')} wraps onPress={confirm} />
           </>
         ) : (
           <>
-            <BarButton label="Отмена" onPress={() => router.back()} />
+            <BarButton label={t('common.cancel')} onPress={() => router.back()} />
             <View pointerEvents="box-none" style={styles.shutterArea}>
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel="Сделать снимок"
+                accessibilityLabel={t('camera.capture')}
                 accessibilityState={{ disabled: !ready || capturing, busy: capturing }}
                 disabled={!ready || capturing}
                 onPress={() => void capture()}

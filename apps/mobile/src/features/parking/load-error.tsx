@@ -1,3 +1,4 @@
+import { useTranslation } from '@bike-parking/i18n';
 import { StyleSheet, Text, View } from 'react-native';
 import { usePalette } from '../../lib/appearance';
 import { PillButton } from './pill-button';
@@ -8,11 +9,12 @@ interface LoadErrorProps {
 }
 
 export function LoadError({ message, onRetry }: LoadErrorProps) {
+  const { t } = useTranslation();
   const palette = usePalette();
   return (
     <View style={styles.container}>
       <Text maxFontSizeMultiplier={2} style={[styles.message, { color: palette.secondary }]}>{message}</Text>
-      <PillButton label="Повторить" onPress={onRetry} />
+      <PillButton label={t('common.retry')} onPress={onRetry} />
     </View>
   );
 }

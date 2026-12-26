@@ -1,0 +1,130 @@
+diff --git a/android/src/main/java/expo/modules/maps/GoogleMapsView.kt b/android/src/main/java/expo/modules/maps/GoogleMapsView.kt
+index 41fb7add6519b0eb91b02ebefb1538d8fdeeab0b..d1d95ad0007a931013fd4324a49b4639dcb8cd7e 100644
+--- a/android/src/main/java/expo/modules/maps/GoogleMapsView.kt
++++ b/android/src/main/java/expo/modules/maps/GoogleMapsView.kt
+@@ -6,8 +6,11 @@ import android.graphics.Bitmap
+ import android.graphics.Point
+ import android.graphics.drawable.Drawable
+ import android.view.MotionEvent
++import androidx.compose.animation.core.Animatable
++import androidx.compose.animation.core.tween
+ import androidx.compose.foundation.layout.fillMaxSize
+ import androidx.core.graphics.drawable.toBitmap
++import androidx.core.graphics.scale
+ import androidx.compose.runtime.Composable
+ import androidx.compose.runtime.LaunchedEffect
+ import androidx.compose.runtime.MutableState
+@@ -41,6 +44,7 @@ import expo.modules.kotlin.viewevent.ViewEventCallback
+ import expo.modules.kotlin.views.ComposeProps
+ import expo.modules.kotlin.views.ExpoComposeView
+ import kotlinx.coroutines.launch
++import kotlin.math.roundToInt
+ import androidx.compose.foundation.layout.PaddingValues
+ import androidx.compose.ui.unit.dp
+ import com.google.android.gms.maps.GoogleMapOptions
+@@ -62,6 +66,9 @@ data class GoogleMapsViewProps(
+   val mapOptions: MutableState<MapOptionsRecord> = mutableStateOf(MapOptionsRecord())
+ ) : ComposeProps
+ 
++private const val APPEARANCE_DURATION = 250
++private const val APPEARANCE_STEPS = 8
++
+ @SuppressLint("ViewConstructor")
+ class GoogleMapsView(context: Context, appContext: AppContext) :
+   ExpoComposeView<GoogleMapsViewProps>(context, appContext, withHostingView = true) {
+@@ -194,7 +201,13 @@ class GoogleMapsView(context: Context, appContext: AppContext) :
+ 
+       for ((marker, state) in markerState.value) {
+         key(marker.id) {
+-          val icon = remember(marker.icon) { getIconDescriptor(marker) }
++          // A new marker fades in and grows. The size changes in steps, because each one needs its own bitmap.
++          val appearance = remember { Animatable(0f) }
++          LaunchedEffect(Unit) { appearance.animateTo(1f, tween(APPEARANCE_DURATION)) }
++          val step = (appearance.value * APPEARANCE_STEPS).roundToInt()
++          val icon = remember(marker.icon, step) {
++            getIconDescriptor(marker, 0.3f + 0.7f * step / APPEARANCE_STEPS)
++          }
+ 
+           Marker(
+             state = state,
+@@ -203,6 +216,7 @@ class GoogleMapsView(context: Context, appContext: AppContext) :
+             draggable = marker.draggable,
+             anchor = marker.anchor.toOffset(),
+             zIndex = marker.zIndex,
++            alpha = appearance.value,
+             icon = icon,
+             onClick = {
+               onMarkerClick(
+@@ -425,7 +439,7 @@ class GoogleMapsView(context: Context, appContext: AppContext) :
+     }
+   }
+ 
+-  private fun getIconDescriptor(marker: MarkerRecord): BitmapDescriptor? {
++  private fun getIconDescriptor(marker: MarkerRecord, scale: Float): BitmapDescriptor? {
+     return marker.icon?.let { icon ->
+       val bitmap = if (icon.`is`(toKClass<SharedRef<Drawable>>())) {
+         icon.get(toKClass<SharedRef<Drawable>>()).ref.toBitmap()
+@@ -433,7 +447,13 @@ class GoogleMapsView(context: Context, appContext: AppContext) :
+         icon.get(toKClass<SharedRef<Bitmap>>()).ref
+       }
+ 
+-      BitmapDescriptorFactory.fromBitmap(bitmap)
++      BitmapDescriptorFactory.fromBitmap(
++        if (scale >= 1f) {
++          bitmap
++        } else {
++          bitmap.scale((bitmap.width * scale).roundToInt().coerceAtLeast(1), (bitmap.height * scale).roundToInt().coerceAtLeast(1))
++        }
++      )
+     }
+   }
+ }
+diff --git a/ios/AppleMapsViewiOS17.swift b/ios/AppleMapsViewiOS17.swift
+index 64fccc3c67d87d717d01424d54519ab7bb204cee..3660222e9e76f2f5288b0f7b40d8d1f865841644 100644
+--- a/ios/AppleMapsViewiOS17.swift
++++ b/ios/AppleMapsViewiOS17.swift
+@@ -94,6 +94,7 @@ struct AppleMapsViewiOS17: View, AppleMapsViewProtocol {
+                 .foregroundStyle(annotation.textColor)
+                 .padding(5)
+             }
++            .modifier(AnnotationAppearance())
+           }
+         }
+ 
+diff --git a/ios/AppleMapsViewiOS18.swift b/ios/AppleMapsViewiOS18.swift
+index 031713e0326bcf7c5e75883114c54f959dacdf12..c9c32c4c3a2be4216d07cd2503460564b68e842b 100644
+--- a/ios/AppleMapsViewiOS18.swift
++++ b/ios/AppleMapsViewiOS18.swift
+@@ -180,6 +180,7 @@ struct AppleMapsViewiOS18: View, AppleMapsViewProtocol {
+                 .foregroundStyle(annotation.textColor)
+                 .padding(5)
+             }
++            .modifier(AnnotationAppearance())
+           }
+           .tag(MapSelection(annotation.mapItem))
+         }
+diff --git a/ios/MapUtils.swift b/ios/MapUtils.swift
+index b1bdee1319481da0c1c13eea2ab767eb52bea86d..9bc8e263d941b6d332fb78aee0405f9ae6b2bfe7 100644
+--- a/ios/MapUtils.swift
++++ b/ios/MapUtils.swift
+@@ -48,3 +48,20 @@ extension View {
+       .foregroundStyle(polygon.color)
+   }
+ }
++
++/// Fades an annotation in and grows it from its center when it is added to the map.
++@available(iOS 17.0, *)
++struct AnnotationAppearance: ViewModifier {
++  @State private var shown = false
++
++  func body(content: Content) -> some View {
++    content
++      .scaleEffect(shown ? 1 : 0.3)
++      .opacity(shown ? 1 : 0)
++      .onAppear {
++        withAnimation(.spring(duration: 0.35, bounce: 0.25)) {
++          shown = true
++        }
++      }
++  }
++}

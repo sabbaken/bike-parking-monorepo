@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { configureStore, createSlice, type PayloadAction } from '@reduxjs/toolkit';
 import type { Coordinates } from '@bike-parking/contracts';
 import { Appearance } from 'react-native';
+import { applyLanguage, type LanguageChoice } from '../lib/language';
 import type { NavigationApp } from '../lib/navigation';
 import { parkingDraftReducer } from './parking-draft';
 import { toastReducer } from './toast';
@@ -19,12 +20,13 @@ export type NavigationChoice = NavigationApp | 'ask';
 
 interface Settings {
   theme: Theme;
+  language: LanguageChoice;
   navigationApp: NavigationChoice;
   onboardingCompleted: boolean;
   lastRegion: MapRegion | null;
 }
 
-const initialState: Settings = { theme: 'auto', navigationApp: 'ask', onboardingCompleted: false, lastRegion: null };
+const initialState: Settings = { theme: 'auto', language: 'auto', navigationApp: 'ask', onboardingCompleted: false, lastRegion: null };
 const settings = createSlice({
   name: 'settings',
   initialState,
@@ -38,6 +40,9 @@ const settings = createSlice({
     setTheme(state, action: PayloadAction<Theme>) {
       state.theme = action.payload;
     },
+    setLanguage(state, action: PayloadAction<LanguageChoice>) {
+      state.language = action.payload;
+    },
     setNavigationApp(state, action: PayloadAction<NavigationChoice>) {
       state.navigationApp = action.payload;
     },
@@ -47,7 +52,7 @@ const settings = createSlice({
   },
 });
 
-export const { completeOnboarding, saveRegion, setNavigationApp, setTheme } = settings.actions;
+export const { completeOnboarding, saveRegion, setLanguage, setNavigationApp, setTheme } = settings.actions;
 export const store = configureStore({ reducer: { settings: settings.reducer, parkingDraft: parkingDraftReducer, toast: toastReducer } });
 export type RootState = ReturnType<typeof store.getState>;
 export type AppDispatch = typeof store.dispatch;
@@ -67,11 +72,13 @@ export function initializeSettings() {
     }
     let previous = store.getState().settings;
     Appearance.setColorScheme(previous.theme);
+    applyLanguage(previous.language);
     let pending = Promise.resolve();
     store.subscribe(() => {
       const current = store.getState().settings;
       if (current === previous) return;
       if (current.theme !== previous.theme) Appearance.setColorScheme(current.theme);
+      if (current.language !== previous.language) applyLanguage(current.language);
       previous = current;
       pending = pending.then(() => AsyncStorage.setItem(settingsKey, JSON.stringify(current))).catch(() => {});
     });

@@ -1,4 +1,5 @@
 import type { Coordinates } from '@bike-parking/contracts';
+import { useTranslation } from '@bike-parking/i18n';
 import { moderationQueueOptions } from '@bike-parking/queries';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import * as Location from 'expo-location';
@@ -15,6 +16,7 @@ import { usePalette } from '../../../lib/appearance';
 import { authClient, sessionHeaders } from '../../../lib/auth-client';
 
 export default function AuthorProfileScreen() {
+  const { t } = useTranslation();
   const { id } = useLocalSearchParams<{ id: string }>();
   const { data: session, isPending: sessionPending } = authClient.useSession();
   const admin = isActiveAdmin(session?.user);
@@ -29,7 +31,7 @@ export default function AuthorProfileScreen() {
     return (
       <View style={styles.center}>
         {sessionPending ? <ActivityIndicator color={palette.secondary} />
-          : <Text maxFontSizeMultiplier={2} style={[styles.message, { color: palette.secondary }]}>Нужен доступ администратора.</Text>}
+          : <Text maxFontSizeMultiplier={2} style={[styles.message, { color: palette.secondary }]}>{t('moderation.adminOnly')}</Text>}
       </View>
     );
   }
@@ -42,15 +44,15 @@ export default function AuthorProfileScreen() {
       ListHeaderComponent={
         <View style={styles.header}>
           <AuthorCard id={id} />
-          <Text maxFontSizeMultiplier={2} accessibilityRole="header" style={[styles.heading, { color: palette.text }]}>Парковки</Text>
+          <Text maxFontSizeMultiplier={2} accessibilityRole="header" style={[styles.heading, { color: palette.text }]}>{t('moderation.spots')}</Text>
         </View>
       }
       ListEmptyComponent={spots.isPending ? <ActivityIndicator color={palette.secondary} />
-        : spots.isError ? <LoadError message="Не удалось загрузить парковки" onRetry={() => void spots.refetch()} />
-          : <Text maxFontSizeMultiplier={2} style={[styles.message, { color: palette.secondary }]}>Парковок пока нет.</Text>}
+        : spots.isError ? <LoadError message={t('author.spotsLoadFailed')} onRetry={() => void spots.refetch()} />
+          : <Text maxFontSizeMultiplier={2} style={[styles.message, { color: palette.secondary }]}>{t('author.noSpots')}</Text>}
       ListFooterComponent={spots.hasNextPage ? (
         <PillButton
-          label={spots.isFetchingNextPage ? 'Загружаем…' : 'Показать ещё'}
+          label={spots.isFetchingNextPage ? t('common.loadingMore') : t('common.showMore')}
           secondary
           disabled={spots.isFetchingNextPage}
           onPress={() => void spots.fetchNextPage()}

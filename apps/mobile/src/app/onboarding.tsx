@@ -1,3 +1,4 @@
+import { useTranslation } from '@bike-parking/i18n';
 import { Image } from 'expo-image';
 import * as Location from 'expo-location';
 import { useState } from 'react';
@@ -9,6 +10,7 @@ import { requestLocation, showLocationUnavailable } from '../lib/location';
 import { completeOnboarding } from '../state/store';
 
 export default function Onboarding() {
+  const { t } = useTranslation();
   const [step, setStep] = useState(0);
   const [pending, setPending] = useState(false);
   const dispatch = useDispatch();
@@ -34,10 +36,10 @@ export default function Onboarding() {
     return (
       <WelcomeLayout
         key="map"
-        title="Общая карта велопарковок"
-        body="Найдите место, где оставить велосипед. Участники пополняют карту для всех."
+        title={t('onboarding.mapTitle')}
+        body={t('onboarding.mapBody')}
       >
-        <WelcomeButton label="Продолжить" onPress={() => setStep(1)} />
+        <WelcomeButton label={t('onboarding.continue')} onPress={() => setStep(1)} />
       </WelcomeLayout>
     );
   }
@@ -46,17 +48,17 @@ export default function Onboarding() {
     return (
       <WelcomeLayout
         key="location"
-        title="Ваше местоположение"
-        body="Доступ к позиции покажет вас на карте и поможет подтвердить, что добавляемая парковка рядом. Запрашиваем его только во время использования приложения."
+        title={t('onboarding.locationTitle')}
+        body={t('onboarding.locationBody')}
         icon={(
           <View style={styles.locationSign}>
             <Image source={require('../../assets/location-arrow.svg')} style={styles.locationArrow} />
           </View>
         )}
       >
-        <WelcomeButton label="Разрешить доступ" disabled={pending} onPress={() => void askForLocation().catch(() => {})} />
+        <WelcomeButton label={t('common.allowAccess')} disabled={pending} onPress={() => void askForLocation().catch(() => {})} />
         <Pressable accessibilityRole="button" disabled={pending} onPress={() => setStep(2)} style={styles.secondary}>
-          <Text maxFontSizeMultiplier={maxFontScale} style={styles.secondaryLabel}>Не сейчас</Text>
+          <Text maxFontSizeMultiplier={maxFontScale} style={styles.secondaryLabel}>{t('onboarding.notNow')}</Text>
         </Pressable>
       </WelcomeLayout>
     );
