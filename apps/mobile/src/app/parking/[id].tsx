@@ -1,3 +1,4 @@
+import type { Coordinates } from '@bike-parking/contracts';
 import { spotQueryOptions } from '@bike-parking/queries';
 import { useQuery } from '@tanstack/react-query';
 import { GlassView, isLiquidGlassAvailable } from 'expo-glass-effect';
@@ -5,12 +6,15 @@ import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useSelector } from 'react-redux';
 import { isActiveAdmin } from '../../features/moderation/access';
 import { LoadError } from '../../features/parking/load-error';
 import { PillButton } from '../../features/parking/pill-button';
 import { apiUrl } from '../../lib/api-url';
 import { usePalette } from '../../lib/appearance';
 import { authClient } from '../../lib/auth-client';
+import { canChooseNavigationApp, openRoute } from '../../lib/navigation';
+import type { RootState } from '../../state/store';
 
 const glass = isLiquidGlassAvailable();
 const sideInset = 16;
@@ -20,6 +24,7 @@ export default function SpotScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const spot = useQuery(spotQueryOptions(apiUrl, id));
   const admin = isActiveAdmin(authClient.useSession().data?.user);
+  const navigationApp = useSelector((state: RootState) => state.settings.navigationApp);
   const palette = usePalette();
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
@@ -29,6 +34,12 @@ export default function SpotScreen() {
   // Two whole cards and the edge of the third.
   const photoWidth = Math.min(200, (width - sideInset - 2 * photoGap - 8) / 2);
   const photoStyle = [styles.photo, { width: photoWidth, backgroundColor: palette.surface }];
+
+  function navigate({ latitude, longitude }: Coordinates) {
+    if (!canChooseNavigationApp) openRoute('google', { latitude, longitude });
+    else if (navigationApp !== 'ask') openRoute(navigationApp, { latitude, longitude });
+    else router.push({ pathname: '/navigate', params: { latitude: String(latitude), longitude: String(longitude) } });
+  }
 
   return (
     // The sheet fits its content, so the content has to stop growing before it leaves the screen.
@@ -76,8 +87,13 @@ export default function SpotScreen() {
           ))}
         </ScrollView>
       ))}
+      {data && (
+        <View style={styles.action}>
+          <PillButton label="Маршрут" icon={require('../../../assets/location-arrow.svg')} onPress={() => navigate(data.coordinates)} />
+        </View>
+      )}
       {data && admin && (
-        <View style={styles.edit}>
+        <View style={styles.action}>
           {/* The editor takes the place of the sheet, so that going back leads to the map. */}
           <PillButton
             label="Редактировать парковку"
@@ -102,7 +118,7 @@ const styles = StyleSheet.create({
   details: { gap: 2, marginTop: -8, paddingHorizontal: 20 },
   detail: { fontSize: 15 },
   empty: { fontSize: 16, paddingHorizontal: 20, paddingVertical: 12 },
-  edit: { paddingHorizontal: sideInset },
+  action: { paddingHorizontal: sideInset },
   photos: { gap: photoGap, paddingHorizontal: sideInset },
   loading: { flexDirection: 'row', overflow: 'hidden' },
   photo: { aspectRatio: 4 / 5, borderRadius: 12 },

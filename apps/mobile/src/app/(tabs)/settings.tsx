@@ -12,7 +12,8 @@ import { LoadError } from '../../features/parking/load-error';
 import { PillButton } from '../../features/parking/pill-button';
 import { usePalette } from '../../lib/appearance';
 import { authClient } from '../../lib/auth-client';
-import { type AppDispatch, type RootState, setTheme, type Theme } from '../../state/store';
+import { canChooseNavigationApp, navigationApps } from '../../lib/navigation';
+import { type AppDispatch, type NavigationChoice, type RootState, setNavigationApp, setTheme, type Theme } from '../../state/store';
 
 const themes: { value: Theme; label: string }[] = [
   { value: 'auto', label: 'Системная' },
@@ -20,26 +21,33 @@ const themes: { value: Theme; label: string }[] = [
   { value: 'dark', label: 'Тёмная' },
 ];
 
+const navigationChoices: { value: NavigationChoice; label: string }[] = [{ value: 'ask', label: 'Спрашивать' }, ...navigationApps];
+
 // The server asks for a recent sign-in before it deletes an account.
 const signInAgainCodes = ['SESSION_EXPIRED', 'SESSION_NOT_FRESH', 'UNAUTHORIZED'];
 
-function ThemeRow() {
+interface MenuRowProps<T extends string> {
+  label: string;
+  value: T;
+  options: { value: T; label: string }[];
+  onChange: (value: T) => void;
+}
+
+function MenuRow<T extends string>({ label, value, options, onChange }: MenuRowProps<T>) {
   const palette = usePalette();
-  const dispatch = useDispatch<AppDispatch>();
-  const theme = useSelector((state: RootState) => state.settings.theme);
   const colorScheme = useColorScheme() ?? undefined;
-  const current = themes.find(({ value }) => value === theme)?.label;
+  const current = options.find((option) => option.value === value)?.label;
   return (
-    <View style={styles.theme}>
-      <Text maxFontSizeMultiplier={2} style={[styles.themeLabel, { color: palette.text }]}>Тема</Text>
+    <View style={styles.menu}>
+      <Text maxFontSizeMultiplier={2} style={[styles.menuLabel, { color: palette.text }]}>{label}</Text>
       <MenuView
         colorScheme={colorScheme}
-        actions={themes.map(({ value, label }) => ({ id: value, title: label, state: value === theme ? 'on' : 'off' }))}
-        onPressAction={({ nativeEvent }) => dispatch(setTheme(nativeEvent.event as Theme))}
+        actions={options.map((option) => ({ id: option.value, title: option.label, state: option.value === value ? 'on' : 'off' }))}
+        onPressAction={({ nativeEvent }) => onChange(nativeEvent.event as T)}
       >
-        <View accessible accessibilityRole="button" accessibilityLabel={`Тема: ${current}`} style={styles.themeValue}>
-          <Text maxFontSizeMultiplier={2} numberOfLines={1} style={[styles.themeText, { color: palette.secondary }]}>{current}</Text>
-          <Image source={require('../../../assets/chevron-right.svg')} tintColor={palette.secondary} style={styles.themeChevron} />
+        <View accessible accessibilityRole="button" accessibilityLabel={`${label}: ${current}`} style={styles.menuValue}>
+          <Text maxFontSizeMultiplier={2} numberOfLines={1} style={[styles.menuText, { color: palette.secondary }]}>{current}</Text>
+          <Image source={require('../../../assets/chevron-right.svg')} tintColor={palette.secondary} style={styles.menuChevron} />
         </View>
       </MenuView>
     </View>
@@ -50,6 +58,8 @@ export default function SettingsScreen() {
   const session = authClient.useSession();
   const palette = usePalette();
   const insets = useSafeAreaInsets();
+  const dispatch = useDispatch<AppDispatch>();
+  const { theme, navigationApp } = useSelector((state: RootState) => state.settings);
   const [pending, setPending] = useState<'logout' | 'remove'>();
 
   async function remove() {
@@ -119,7 +129,10 @@ export default function SettingsScreen() {
           </View>
         )}
         <ListGroup>
-          <ThemeRow />
+          <MenuRow label="Тема" value={theme} options={themes} onChange={(value) => dispatch(setTheme(value))} />
+          {canChooseNavigationApp && (
+            <MenuRow label="Карты для маршрутов" value={navigationApp} options={navigationChoices} onChange={(value) => dispatch(setNavigationApp(value))} />
+          )}
         </ListGroup>
         {legalLinks.length > 0 && (
           <ListGroup title="Документы">
@@ -145,11 +158,11 @@ const styles = StyleSheet.create({
   body: { paddingTop: 8, paddingHorizontal: 16, gap: 24 },
   account: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 12 },
   name: { flex: 1, fontSize: 18, lineHeight: 24, fontWeight: '600' },
-  theme: { minHeight: 52, flexDirection: 'row', alignItems: 'center', paddingLeft: 16 },
-  themeLabel: { flex: 1, fontSize: 16, lineHeight: 22 },
-  themeValue: { minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 16 },
-  themeText: { fontSize: 16, lineHeight: 22 },
-  themeChevron: { width: 16, height: 16, transform: [{ rotate: '90deg' }] },
+  menu: { minHeight: 52, flexDirection: 'row', alignItems: 'center', paddingLeft: 16 },
+  menuLabel: { flex: 1, fontSize: 16, lineHeight: 22 },
+  menuValue: { minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 16 },
+  menuText: { fontSize: 16, lineHeight: 22 },
+  menuChevron: { width: 16, height: 16, transform: [{ rotate: '90deg' }] },
   guest: { borderRadius: 16, padding: 16, gap: 16 },
   hint: { fontSize: 16, lineHeight: 22 },
 });

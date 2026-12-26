@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { configureStore, createSlice, type PayloadAction } from '@reduxjs/toolkit';
 import type { Coordinates } from '@bike-parking/contracts';
 import { Appearance } from 'react-native';
+import type { NavigationApp } from '../lib/navigation';
 import { parkingDraftReducer } from './parking-draft';
 import { toastReducer } from './toast';
 
@@ -13,13 +14,17 @@ export interface MapRegion {
 // 'auto' follows the system.
 export type Theme = 'auto' | 'light' | 'dark';
 
+// 'ask' shows the choice every time.
+export type NavigationChoice = NavigationApp | 'ask';
+
 interface Settings {
   theme: Theme;
+  navigationApp: NavigationChoice;
   onboardingCompleted: boolean;
   lastRegion: MapRegion | null;
 }
 
-const initialState: Settings = { theme: 'auto', onboardingCompleted: false, lastRegion: null };
+const initialState: Settings = { theme: 'auto', navigationApp: 'ask', onboardingCompleted: false, lastRegion: null };
 const settings = createSlice({
   name: 'settings',
   initialState,
@@ -33,13 +38,16 @@ const settings = createSlice({
     setTheme(state, action: PayloadAction<Theme>) {
       state.theme = action.payload;
     },
+    setNavigationApp(state, action: PayloadAction<NavigationChoice>) {
+      state.navigationApp = action.payload;
+    },
     saveRegion(state, action: PayloadAction<MapRegion>) {
       state.lastRegion = action.payload;
     },
   },
 });
 
-export const { completeOnboarding, saveRegion, setTheme } = settings.actions;
+export const { completeOnboarding, saveRegion, setNavigationApp, setTheme } = settings.actions;
 export const store = configureStore({ reducer: { settings: settings.reducer, parkingDraft: parkingDraftReducer, toast: toastReducer } });
 export type RootState = ReturnType<typeof store.getState>;
 export type AppDispatch = typeof store.dispatch;

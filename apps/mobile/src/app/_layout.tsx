@@ -42,6 +42,12 @@ function Navigator() {
           // Android has square corners by default, iOS follows the system.
           sheetCornerRadius: Platform.OS === 'android' ? 16 : undefined,
         }} />
+        <Stack.Screen name="navigate" options={{
+          presentation: 'formSheet',
+          headerShown: false,
+          sheetAllowedDetents: 'fitToContents',
+          sheetGrabberVisible: true,
+        }} />
         <Stack.Screen name="gallery/[id]" options={{
           presentation: 'fullScreenModal',
           ...nativeHeader,
