@@ -39,10 +39,10 @@
     "reflect-metadata": "^0.1.13",
     "rxjs": "^7.8.1",
     "sharp": "^0.35.6",
-    "typeorm": "~0.3.28"
+    "typeorm": "~1.1.0"
   },
   "devDependencies": {
-    "@nestjs/cli": "^11.0.24",
+    "@nestjs/cli": "^12.1.0",
     "@nestjs/schematics": "^11.1.0",
     "@nestjs/testing": "^11.2.15",
     "@types/busboy": "^1.5.5",
@@ -51,8 +51,8 @@
     "@types/node": "^20.3.1",
     "@types/pg": "^8.23.1",
     "@types/supertest": "^6.0.0",
-    "@typescript-eslint/eslint-plugin": "^6.0.0",
-    "@typescript-eslint/parser": "^6.0.0",
+    "@typescript-eslint/eslint-plugin": "^8.77.0",
+    "@typescript-eslint/parser": "^8.77.0",
     "eslint": "^8.42.0",
     "eslint-config-prettier": "^9.0.0",
     "eslint-plugin-prettier": "^5.0.0",
