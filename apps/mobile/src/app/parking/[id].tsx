@@ -19,6 +19,7 @@ import type { RootState } from '../../state/store';
 const glass = isLiquidGlassAvailable();
 const sideInset = 16;
 const photoGap = 10;
+const sourceLabels = { osm: 'OpenStreetMap', user: 'пользователь приложения' };
 
 export default function SpotScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -66,11 +67,8 @@ export default function SpotScreen() {
           </GlassView>
         </Pressable>
       </View>
-      {data && (
-        <View style={styles.details}>
-          {data.address && <Text maxFontSizeMultiplier={2} style={[styles.detail, { color: palette.text }]}>{data.address}</Text>}
-          <Text maxFontSizeMultiplier={2} style={[styles.detail, { color: palette.secondary }]}>Опубликована</Text>
-        </View>
+      {data?.address && (
+        <Text maxFontSizeMultiplier={2} style={[styles.address, { color: palette.text }]}>{data.address}</Text>
       )}
       {spot.isPending && (
         <View accessible accessibilityRole="progressbar" accessibilityLabel="Загружаем парковку" style={[styles.photos, styles.loading]}>
@@ -78,9 +76,6 @@ export default function SpotScreen() {
         </View>
       )}
       {spot.isError && <LoadError message="Не удалось загрузить парковку" onRetry={() => void spot.refetch()} />}
-      {data?.photos.length === 0 && (
-        <Text maxFontSizeMultiplier={2} style={[styles.empty, { color: palette.secondary }]}>Опубликованных фото пока нет.</Text>
-      )}
       {data && (data.photos.length > 0 || canAddPhoto) && (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.photos}>
           {data.photos.map((photo, index) => (
@@ -107,6 +102,11 @@ export default function SpotScreen() {
             </Pressable>
           )}
         </ScrollView>
+      )}
+      {data?.source && (
+        <Text maxFontSizeMultiplier={2} style={[styles.source, { color: palette.secondary }]}>
+          Источник: {sourceLabels[data.source]}
+        </Text>
       )}
       {data && (
         <View style={styles.action}>
@@ -136,9 +136,8 @@ const styles = StyleSheet.create({
   close: { width: 30, height: 30, borderRadius: 15, justifyContent: 'center', alignItems: 'center' },
   glass: { width: 44, height: 44, borderRadius: 22, marginTop: -7 },
   closeIcon: { width: 14, height: 14 },
-  details: { gap: 2, marginTop: -8, paddingHorizontal: 20 },
-  detail: { fontSize: 15 },
-  empty: { fontSize: 16, paddingHorizontal: 20, paddingVertical: 12 },
+  address: { fontSize: 15, marginTop: -8, paddingHorizontal: 20 },
+  source: { fontSize: 13, paddingHorizontal: 20 },
   action: { paddingHorizontal: sideInset },
   photos: { gap: photoGap, paddingHorizontal: sideInset },
   loading: { flexDirection: 'row', overflow: 'hidden' },

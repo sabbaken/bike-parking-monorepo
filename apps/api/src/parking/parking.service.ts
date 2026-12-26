@@ -22,12 +22,18 @@ interface SpotRow extends Coordinates {
   number: number;
   title: string | null;
   address: string | null;
+  source: 'osm' | 'user';
   photos: { id: string; key: string; thumbnailKey: string }[];
 }
 
-// From this zoom, about 400–1000 m across a phone screen, every parking is shown separately, even if markers overlap:
+// From this zoom, about 200–500 m across a phone screen, every parking is shown separately, even if markers overlap:
 // otherwise parkings on the corners of one crossroad merge and their places can't be seen.
-const ungroupedZoom = 15;
+const ungroupedZoom = 16;
+// How many groups fit across a phone screen. Below the district zoom the map is used to look around,
+// so groups are much sparser there and don't cover it.
+const districtZoom = 14;
+const districtGroups = 4;
+const cityGroups = 2.5;
 
 @Injectable()
 export class ParkingService {
@@ -40,7 +46,8 @@ export class ParkingService {
     north,
     zoom,
   }: MapViewport): Promise<{ markers: MapMarker[] }> {
-    const cellWidth = 40_075_016.69 / 2 ** (zoom + 3);
+    const groups = zoom >= districtZoom ? districtGroups : cityGroups;
+    const cellWidth = 40_075_016.69 / 2 ** zoom / groups;
     const rows: MapRow[] = await this.db.query(
       `WITH visible AS MATERIALIZED (
          SELECT id, number, location,
@@ -106,6 +113,7 @@ export class ParkingService {
   async spot(id: string): Promise<PublicSpot> {
     const [spot]: SpotRow[] = await this.db.query(
       `SELECT s.id, s.number, s.title, s.address,
+         CASE WHEN s.moderation_reason = 'import' THEN 'osm' ELSE 'user' END AS source,
          ST_Y(s.location) AS latitude, ST_X(s.location) AS longitude,
          coalesce((
            SELECT json_agg(json_build_object(

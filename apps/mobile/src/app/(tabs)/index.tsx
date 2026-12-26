@@ -20,8 +20,10 @@ import { saveRegion, type RootState } from '../../state/store';
 
 // Keeps the map provider's logo and legal link visible between the button and the tab bar.
 const attributionGap = 32;
-// Roughly 10–15 km across a phone screen. Parkings are not requested or shown when the map is zoomed out further.
-const minParkingZoom = 11;
+// Roughly 2–4 km across a phone screen. Parkings are not requested or shown when the map is zoomed out further.
+const minParkingZoom = 13;
+// Every launch opens the user's position with this zoom. The API stops grouping parkings from it.
+const launchZoom = 16;
 const glass = isLiquidGlassAvailable();
 
 // While the map follows the user: where the camera was sent and what zoom the user has chosen.
@@ -48,7 +50,7 @@ export default function MapScreen() {
   const follow = useRef<Follow | null>(null);
   const followCheck = useRef<ReturnType<typeof setTimeout> | null>(null);
   const touchedAt = useRef(0);
-  const initialLocationUsed = useRef(lastRegion !== null);
+  const initialLocationUsed = useRef(false);
   const settled = useRef<ReturnType<typeof setTimeout> | null>(null);
   const dispatch = useDispatch();
   const focused = useIsFocused();
@@ -82,9 +84,9 @@ export default function MapScreen() {
     void (async () => {
       const known = await Location.getLastKnownPositionAsync({ maxAge: 60_000 });
       const { coords } = known ?? await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
-      if (cancelled || gestureVersion.current) return;
+      if (cancelled || gestureVersion.current || initialLocationUsed.current) return;
       initialLocationUsed.current = true;
-      mapRef.current?.moveTo(coords, 14);
+      mapRef.current?.moveTo(coords, launchZoom);
     })().catch(() => {});
     return () => { cancelled = true; };
   }, [hasLocation, focused]);
@@ -179,6 +181,7 @@ export default function MapScreen() {
       const { coords } = last ?? await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
       if (gestureVersion.current !== version) return;
       if (followCheck.current) clearTimeout(followCheck.current);
+      initialLocationUsed.current = true;
       follow.current = { target: coords, position: coords, zoom: 16, movedAt: Date.now() };
       mapRef.current?.moveTo(coords, 16);
       setFollowing(true);
@@ -198,6 +201,7 @@ export default function MapScreen() {
   function openMarker(marker: MapMarker) {
     if (marker.kind === 'spot') return router.push({ pathname: '/parking/[id]', params: { id: marker.id } });
     stopFollowing();
+    initialLocationUsed.current = true;
     mapRef.current?.moveTo(marker.coordinates, Math.min(22, (lastRegion ?? initial).zoom + 2));
   }
 

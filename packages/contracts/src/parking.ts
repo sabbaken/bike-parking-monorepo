@@ -53,6 +53,8 @@ export const publicSpotSchema = parkingSummarySchema.extend({
   status: z.literal('published'),
   title: z.string().nullable(),
   address: z.string().nullable(),
+  // Who put the parking on the map first. Missing in responses of older servers.
+  source: z.enum(['osm', 'user']).optional(),
   photos: z.array(publicPhotoSchema),
 });
 export type PublicSpot = z.infer<typeof publicSpotSchema>;
