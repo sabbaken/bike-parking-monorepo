@@ -1,5 +1,6 @@
 import i18next from 'i18next';
 import { initReactI18next } from 'react-i18next';
+import { en } from './locales/en';
 import { ru, type Translation } from './locales/ru';
 
 export { useTranslation } from 'react-i18next';
@@ -7,14 +8,17 @@ export type { Translation };
 
 /** Languages of the interface with their own names. To add one, put its strings to `locales` and list it here and in `resources`. */
 export const languages = {
+  en: 'English',
   ru: 'Русский',
 } as const;
 
 export type Language = keyof typeof languages;
 
-export const defaultLanguage: Language = 'ru';
+/** For users whose preferred languages are all missing from the interface. */
+export const defaultLanguage: Language = 'en';
 
 const resources: Record<Language, { translation: Translation }> = {
+  en: { translation: en },
   ru: { translation: ru },
 };
 

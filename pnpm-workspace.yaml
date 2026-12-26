@@ -10,3 +10,9 @@ allowBuilds:
 
 patchedDependencies:
   expo-maps@58.0.11: patches/expo-maps@58.0.11.patch
+
+# The package needs these only for its own website and tests.
+overrides:
+  friendly-words>ava: '-'
+  friendly-words>express: '-'
+  friendly-words>lodash.samplesize: '-'

@@ -6,6 +6,10 @@
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
+    "locales": {
+      "en": "./locales/en.json",
+      "ru": "./locales/ru.json"
+    },
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.bikeparking.app",
@@ -30,13 +34,13 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Показываем ваше местоположение на карте и проверяем, что новая велопарковка рядом."
+          "locationWhenInUsePermission": "We show your location on the map and check that a new bike parking spot is nearby."
         }
       ],
       [
         "expo-camera",
         {
-          "cameraPermission": "Камера нужна, чтобы добавить снимок велопарковки.",
+          "cameraPermission": "The camera is used to add a photo of a bike parking spot.",
           "recordAudioAndroid": false,
           "barcodeScannerEnabled": false
         }

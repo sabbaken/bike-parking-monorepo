@@ -1,8 +1,8 @@
 import { expo } from '@better-auth/expo';
 import { betterAuth } from 'better-auth';
 import { symmetricDecrypt } from 'better-auth/crypto';
-import { randomBytes } from 'node:crypto';
 import { authDatabase } from './auth-database';
+import { randomNickname } from './nickname';
 const google = {
   clientId: process.env.GOOGLE_OAUTH_CLIENT_ID ?? '',
   clientSecret: process.env.GOOGLE_OAUTH_CLIENT_SECRET ?? '',
@@ -61,7 +61,7 @@ export const auth = betterAuth({
       },
       nickname: {
         type: 'string',
-        defaultValue: () => 'Велосипедист ' + randomBytes(4).toString('hex'),
+        defaultValue: randomNickname,
         input: false,
         required: true,
       },

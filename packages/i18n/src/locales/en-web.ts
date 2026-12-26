@@ -1,0 +1,55 @@
+import type { WebTranslation } from '../web';
+
+export const web: WebTranslation = {
+  brand: 'Bike Parking Map',
+  language: {
+    change: 'Change language',
+    search: 'Search languages',
+    empty: 'No language found',
+  },
+  layout: {
+    title: 'Bike Parking Map: a shared map of bike parking',
+    description: 'Find a place to leave your bike, and add parking spots that are missing from the shared map.',
+    mainNav: 'Main navigation',
+    footerNav: 'Footer navigation',
+    support: 'Support',
+  },
+  home: {
+    headline: 'Find a place to park your bike',
+    description: 'A shared map of bike parking, built by cyclists.',
+    appStore: 'Download on the App Store',
+    googlePlay: 'Get it on Google Play',
+    previewLabel: 'Illustration of a parking spot card',
+    previewSpot: 'Parking spot #128',
+    previewDistance: '350 m',
+    previewSource: 'Source: OpenStreetMap',
+    previewRoute: 'Directions',
+    stepsHeading: 'How it works',
+    steps: [
+      { title: 'Find a parking spot', details: 'Open the map to see bike parking near you. You don’t need an account.' },
+      { title: 'Get directions', details: 'Look at photos of the spot, if there are any, and open directions in your usual maps app.' },
+      { title: 'Add a new spot', details: 'Place a marker and take a photo of the rack. Once reviewed, the spot will be visible to everyone.' },
+    ],
+    downloadHeading: 'There’s a spot for your bike',
+    downloadDescription: 'Download the app for iOS or Android.',
+    comingSoon: 'Coming soon to the App Store and Google Play.',
+  },
+  screenshots: {
+    title: 'Screenshots',
+    carousel: 'carousel',
+    enlarge: 'Enlarge',
+    previous: 'Previous screenshot',
+    next: 'Next screenshot',
+    close: 'Close screenshot viewer',
+    instructions: 'Use the arrow keys to browse screenshots. Press Escape to close the viewer.',
+    map: 'Bike parking map',
+    spot: 'Parking spot details',
+    add: 'Adding a parking spot',
+  },
+  contact: {
+    title: 'Contact',
+    description: 'If you have a question, feedback or a complaint about a parking spot or photo, write to us.',
+  },
+  privacy: { title: 'Privacy Policy' },
+  terms: { title: 'Terms and Conditions' },
+};
