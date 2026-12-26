@@ -4,6 +4,7 @@ packages:
 
 allowBuilds:
   '@nestjs/core': false
+  '@parcel/watcher': false
   esbuild: true
   sharp: true
   unrs-resolver: true
@@ -13,6 +14,12 @@ patchedDependencies:
 
 overrides:
   '@expo/fingerprint>minimatch': ^11.0.10
+  # Jest 30 still asks for glob and minimatch versions with known vulnerabilities.
+  '@jest/reporters>glob': ^14.0.8
+  jest-config>glob: ^14.0.8
+  jest-runtime>glob: ^14.0.8
+  test-exclude>glob: ^14.0.8
+  test-exclude>minimatch: ^11.0.10
   # The package needs these only for its own website and tests.
   friendly-words>ava: '-'
   friendly-words>express: '-'

@@ -1,7 +1,6 @@
 {
   "compilerOptions": {
     "module": "Node20",
-    "declaration": true,
     "removeComments": true,
     "emitDecoratorMetadata": true,
     "experimentalDecorators": true,
@@ -9,9 +8,10 @@
     "isolatedModules": true,
     "target": "ES2022",
     "sourceMap": true,
+    "rootDir": "./",
     "outDir": "./dist",
-    "baseUrl": "./",
     "incremental": true,
+    "types": ["jest", "node"],
     "skipLibCheck": true,
     "strictNullChecks": true,
     "noImplicitAny": true,

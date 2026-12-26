@@ -1,4 +1,4 @@
-FROM node:24-bookworm-slim AS build
+FROM node:26-bookworm-slim AS build
 WORKDIR /workspace
 ENV PNPM_HOME=/pnpm
 ENV PATH=/pnpm:$PATH
@@ -20,7 +20,7 @@ RUN pnpm build:api \
     && printf '\nallowUnusedPatches: true\n' >> pnpm-workspace.yaml \
     && pnpm --filter @bike-parking/api deploy --legacy --prod /opt/api
 
-FROM node:24-bookworm-slim AS runtime
+FROM node:26-bookworm-slim AS runtime
 WORKDIR /app
 ENV NODE_ENV=production
 # The parking sync reads OpenStreetMap files with osmium.
