@@ -8,7 +8,7 @@ export type PhotoStatus = z.infer<typeof photoStatusSchema>;
 
 const longitude = z.coerce.number().min(-180).max(180);
 const latitude = z.coerce.number().min(-90).max(90);
-// In degrees per side. The app requests parkings from zoom 10, where even a tablet shows less than this.
+// In degrees per side. The app requests parkings from zoom 11, where even a tablet shows less than this.
 const maxMapSpan = 2;
 export const mapViewportSchema = z.object({
   west: longitude,

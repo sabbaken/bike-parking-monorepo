@@ -25,9 +25,9 @@ interface SpotRow extends Coordinates {
   photos: { id: string; key: string; thumbnailKey: string }[];
 }
 
-// From this zoom, about 200–500 m across a phone screen, every parking is shown separately, even if markers overlap:
+// From this zoom, about 400–1000 m across a phone screen, every parking is shown separately, even if markers overlap:
 // otherwise parkings on the corners of one crossroad merge and their places can't be seen.
-const ungroupedZoom = 16;
+const ungroupedZoom = 15;
 
 @Injectable()
 export class ParkingService {
@@ -40,7 +40,7 @@ export class ParkingService {
     north,
     zoom,
   }: MapViewport): Promise<{ markers: MapMarker[] }> {
-    const cellWidth = 40_075_016.69 / 2 ** (zoom + 2);
+    const cellWidth = 40_075_016.69 / 2 ** (zoom + 3);
     const rows: MapRow[] = await this.db.query(
       `WITH visible AS MATERIALIZED (
          SELECT id, number, location,

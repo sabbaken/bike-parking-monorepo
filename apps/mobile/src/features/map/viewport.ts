@@ -1,4 +1,4 @@
-import type { MapViewport } from '@bike-parking/contracts';
+import type { MapMarker, MapViewport } from '@bike-parking/contracts';
 import { Dimensions, Platform } from 'react-native';
 import type { MapRegion } from '../../state/store';
 import type { CameraChange } from './native-map';
@@ -23,6 +23,28 @@ export function cameraZoom({ zoom, latitudeDelta, longitudeDelta }: CameraChange
 // A marker is a circle up to 50 points wide. Parkings slightly outside the screen are requested too,
 // so that a marker doesn't disappear while a part of it is still visible.
 const markerMargin = 32;
+
+// Markers closer to each other than a full-size circle would overlap.
+const crowdedDistance = 44;
+
+export function crowdedMarkers(markers: MapMarker[], { west, east }: MapViewport) {
+  const crowded = new Set<string>();
+  const pointsPerDegree = (Dimensions.get('window').width + 2 * markerMargin) / (west <= east ? east - west : east - west + 360);
+  const sorted = [...markers].sort((a, b) => a.coordinates.longitude - b.coordinates.longitude);
+  sorted.forEach((marker, index) => {
+    const { latitude, longitude } = marker.coordinates;
+    const latitudeScale = pointsPerDegree / Math.cos(latitude * Math.PI / 180);
+    for (let next = index + 1; next < sorted.length; next++) {
+      const other = sorted[next];
+      const x = (other.coordinates.longitude - longitude) * pointsPerDegree;
+      if (x >= crowdedDistance) break;
+      if (Math.hypot(x, (other.coordinates.latitude - latitude) * latitudeScale) >= crowdedDistance) continue;
+      crowded.add(marker.id);
+      crowded.add(other.id);
+    }
+  });
+  return crowded;
+}
 
 const wrapLongitude = (value: number) => ((value + 180) % 360 + 360) % 360 - 180;
 export function toViewport(event: CameraChange): MapViewport | undefined {

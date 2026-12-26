@@ -1,4 +1,4 @@
-import type { Coordinates, MapMarker } from '@bike-parking/contracts';
+import type { Coordinates, MapMarker, MapViewport } from '@bike-parking/contracts';
 import Constants from 'expo-constants';
 import { Image, type ImageRef } from 'expo-image';
 import { AppleMaps, GoogleMaps } from 'expo-maps';
@@ -6,6 +6,7 @@ import { useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } f
 import { PixelRatio, Platform, StyleSheet, Text, useColorScheme, View } from 'react-native';
 import { usePalette } from '../../lib/appearance';
 import type { MapRegion } from '../../state/store';
+import { crowdedMarkers } from './viewport';
 
 export interface CameraChange {
   coordinates: { latitude?: number; longitude?: number };
@@ -31,6 +32,8 @@ interface NativeMapProps {
   ref?: Ref<NativeMapRef>;
   initial: MapRegion;
   markers?: MapMarker[];
+  // With it, markers that stand close together are drawn smaller.
+  viewport?: MapViewport;
   pins?: MapPin[];
   onMarkerPress?: (marker: MapMarker) => void;
   onCameraMove?: (event: CameraChange) => void;
@@ -58,32 +61,36 @@ function markerTitle(marker: MapMarker) {
 // expo-maps draws an annotation icon at 50 points, whatever the size of the bitmap is.
 // CoreSVG needs a font it knows to draw bold text, and puts it slightly to the right.
 const appleIcon = { pixels: 50 * PixelRatio.get(), viewBox: '-3 -3 90 90', x: 40, fontFamily: 'Helvetica' };
+// The same 50 points with a wider empty edge: the circle is 28 points instead of 44.
+const smallAppleIcon = { ...appleIcon, viewBox: '-28.5 -28.5 141 141' };
+// Android draws the bitmap pixel for pixel, so its circles are already about that small.
 const androidIcon = { pixels: 84, viewBox: '0 0 84 84', x: 42, fontFamily: 'sans-serif' };
 
 // Icons repeat on every map, and null remembers a bitmap that could not be drawn.
 const bitmaps = new Map<string, ImageRef | null>();
 
-function iconKey(label: string, color: string) {
-  return `${color} ${label}`;
+function iconKey(label: string, color: string, small = false) {
+  return `${color} ${small && Platform.OS === 'ios' ? 'small' : 'normal'} ${label}`;
 }
 
 async function loadBitmap(key: string) {
   if (bitmaps.has(key)) return;
-  const [color, label] = key.split(' ');
+  const [color, size, label] = key.split(' ');
   // btoa takes only Latin characters.
   const text = label.replace(/[^ -~]/g, (character) => `&#${character.charCodeAt(0)};`);
-  const { pixels, viewBox, x, fontFamily } = Platform.OS === 'ios' ? appleIcon : androidIcon;
+  const { pixels, viewBox, x, fontFamily } = Platform.OS !== 'ios' ? androidIcon : size === 'small' ? smallAppleIcon : appleIcon;
   const font = label.length > 3 ? 24 : label.length > 2 ? 28 : 36;
   const glyph = `<svg xmlns="http://www.w3.org/2000/svg" width="${pixels}" height="${pixels}" viewBox="${viewBox}"><circle cx="42" cy="42" r="37" fill="${color}" stroke="white" stroke-width="5"/><text x="${x}" y="${42 + font * 0.36}" text-anchor="middle" fill="white" font-family="${fontFamily}" font-size="${font}" font-weight="700">${text}</text></svg>`;
   // An explicit size makes iOS return a bitmap: a map annotation can't draw a vector image.
-  const size = Platform.OS === 'ios' ? { maxWidth: pixels, maxHeight: pixels } : undefined;
-  bitmaps.set(key, await Image.loadAsync({ uri: 'data:image/svg+xml;base64,' + btoa(glyph) }, size).catch(() => null));
+  const maxSize = Platform.OS === 'ios' ? { maxWidth: pixels, maxHeight: pixels } : undefined;
+  bitmaps.set(key, await Image.loadAsync({ uri: 'data:image/svg+xml;base64,' + btoa(glyph) }, maxSize).catch(() => null));
 }
 
 export function NativeParkingMap({
   ref,
   initial,
   markers = noMarkers,
+  viewport,
   pins = noPins,
   onMarkerPress,
   onCameraMove,
@@ -98,10 +105,11 @@ export function NativeParkingMap({
   const apple = useRef<AppleMaps.MapView>(null);
   const google = useRef<GoogleMaps.MapView>(null);
   const [, setDrawn] = useState('');
+  const crowded = useMemo(() => viewport && Platform.OS === 'ios' ? crowdedMarkers(markers, viewport) : undefined, [markers, viewport]);
   const icons = useMemo(() => [...new Set([
-    ...markers.map((marker) => iconKey(markerLabel(marker), markerColor(marker))),
+    ...markers.map((marker) => iconKey(markerLabel(marker), markerColor(marker), crowded?.has(marker.id))),
     ...pins.map((pin) => iconKey(pin.label, pin.color)),
-  ])].sort().join(','), [markers, pins]);
+  ])].sort().join(','), [markers, pins, crowded]);
   const markerById = useMemo(() => new Map(markers.map((marker) => [marker.id, marker])), [markers]);
 
   useEffect(() => {
@@ -164,10 +172,10 @@ export function NativeParkingMap({
             backgroundColor: pin.color,
             textColor: '#00000000',
             text: pin.title,
-          })), ...markers.filter((marker) => bitmaps.has(iconKey(markerLabel(marker), markerColor(marker)))).map((marker) => ({
+          })), ...markers.filter((marker) => bitmaps.has(iconKey(markerLabel(marker), markerColor(marker), crowded?.has(marker.id)))).map((marker) => ({
             id: marker.id,
             coordinates: marker.coordinates,
-            icon: bitmaps.get(iconKey(markerLabel(marker), markerColor(marker))) ?? undefined,
+            icon: bitmaps.get(iconKey(markerLabel(marker), markerColor(marker), crowded?.has(marker.id))) ?? undefined,
             backgroundColor: markerColor(marker),
             textColor: '#00000000',
             // A title would be drawn under the circle. VoiceOver reads this invisible text instead,

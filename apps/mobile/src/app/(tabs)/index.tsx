@@ -20,8 +20,8 @@ import { saveRegion, type RootState } from '../../state/store';
 
 // Keeps the map provider's logo and legal link visible between the button and the tab bar.
 const attributionGap = 32;
-// Roughly a whole city on the screen. Parkings are not requested or shown when the map is zoomed out further.
-const minParkingZoom = 10;
+// Roughly 10–15 km across a phone screen. Parkings are not requested or shown when the map is zoomed out further.
+const minParkingZoom = 11;
 const glass = isLiquidGlassAvailable();
 
 // While the map follows the user: where the camera was sent and what zoom the user has chosen.
@@ -214,6 +214,7 @@ export default function MapScreen() {
       <NativeParkingMap
         ref={mapRef}
         initial={initial}
+        viewport={viewport}
         markers={zoomedOut ? undefined : map.data?.markers}
         onMarkerPress={openMarker}
         onCameraMove={onCameraMove}
