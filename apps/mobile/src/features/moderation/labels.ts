@@ -4,6 +4,7 @@ const reasonLabels: Record<string, string> = {
   new_submission: 'Новая парковка',
   additional_photo: 'Новое фото к парковке',
   possible_duplicate: 'Возможный дубликат',
+  import: 'Импорт из открытых данных',
   mocked_position: 'Позиция отмечена как имитированная',
 };
 

@@ -6,7 +6,7 @@ import { Image } from 'expo-image';
 import * as Location from 'expo-location';
 import { router, useIsFocused } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { AccessibilityInfo, Alert, AppState, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { AccessibilityInfo, Alert, AppState, Linking, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useDispatch, useSelector } from 'react-redux';
 import { NativeParkingMap, type CameraChange, type NativeMapRef } from '../../features/map/native-map';
@@ -231,6 +231,15 @@ export default function MapScreen() {
           <Text style={{ color: palette.text }}>Не удалось обновить карту. Повторить</Text>
         </Pressable>
       )}
+      <Pressable
+        accessibilityRole="link"
+        accessibilityLabel="Данные парковок: OpenStreetMap"
+        hitSlop={8}
+        onPress={() => void Linking.openURL('https://www.openstreetmap.org/copyright')}
+        style={[styles.attribution, { bottom: tabBarInset + 6, backgroundColor: palette.background }]}
+      >
+        <Text maxFontSizeMultiplier={1.3} style={[styles.attributionText, { color: palette.text }]}>© OpenStreetMap</Text>
+      </Pressable>
       <View style={[styles.actions, { bottom: tabBarInset + attributionGap }]} pointerEvents="box-none">
         <Pressable
           accessibilityRole="button"
@@ -256,6 +265,9 @@ export default function MapScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   actions: { position: 'absolute', left: 20, right: 20, gap: 20 },
+  // In the middle, because the map provider's logo and legal link take the corners.
+  attribution: { position: 'absolute', alignSelf: 'center', borderRadius: 8, paddingHorizontal: 6, paddingVertical: 2 },
+  attributionText: { fontSize: 11 },
   location: { alignSelf: 'flex-end', marginRight: 6, width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   add: { backgroundColor: '#111', minHeight: 50, borderRadius: 25, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 52, paddingVertical: 10 },
   addIcon: { position: 'absolute', left: 20, top: 0, bottom: 0, justifyContent: 'center' },

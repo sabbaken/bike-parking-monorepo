@@ -71,7 +71,10 @@ export class ModerationReadService {
       kind === 'spot'
         ? `SELECT s.id, s.status, s.created_at, s.moderation_revision AS revision, s.moderation_reason AS reason, ${queueColumns}
          FROM parking_spots s LEFT JOIN "user" u ON u.id = s.author_id
-         WHERE ($1::boolean OR s.status = 'pending') AND s.status <> 'deleted' AND ($2::uuid IS NULL OR (s.created_at, s.id) <
+         WHERE ($1::boolean OR s.status = 'pending') AND s.status <> 'deleted'
+           -- Tens of thousands of imported spots would bury the submissions. Those with a decision are still listed.
+           AND (s.moderation_reason <> 'import' OR EXISTS (SELECT 1 FROM moderation_actions a WHERE a.spot_id = s.id))
+           AND ($2::uuid IS NULL OR (s.created_at, s.id) <
            (SELECT c.created_at, c.id FROM parking_spots c WHERE c.id = $2))
            AND ($4::uuid IS NULL OR s.author_id = $4)
          ORDER BY s.created_at DESC, s.id DESC LIMIT $3`

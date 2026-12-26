@@ -16,6 +16,7 @@
     "stack:up": "docker compose -f infra/compose.yaml up -d --build --wait",
     "migration:run": "pnpm --filter @bike-parking/api migration:run",
     "migration:revert": "pnpm --filter @bike-parking/api migration:revert",
+    "parking:sync": "docker compose -f infra/compose.yaml run --rm --build parking-sync node dist/parking-sync/main.js",
     "build:api": "pnpm -r --filter @bike-parking/api... build",
     "build:packages": "pnpm -r --filter './packages/*' build",
     "typecheck": "pnpm build:packages && pnpm -r typecheck",

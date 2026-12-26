@@ -17,6 +17,8 @@ RUN pnpm build:api && pnpm --filter @bike-parking/api deploy --legacy --prod /op
 FROM node:24-bookworm-slim AS runtime
 WORKDIR /app
 ENV NODE_ENV=production
+# The parking sync reads OpenStreetMap files with osmium.
+RUN apt-get update && apt-get install -y --no-install-recommends osmium-tool && rm -rf /var/lib/apt/lists/*
 COPY --from=build --chown=node:node /opt/api ./
 USER node
 EXPOSE 3000

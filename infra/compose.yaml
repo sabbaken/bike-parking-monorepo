@@ -61,5 +61,20 @@ services:
       timeout: 5s
       retries: 20
 
+  # Loads parkings from open data once a month. Not a part of the default stack: a country file takes gigabytes.
+  parking-sync:
+    profiles: ['sync']
+    build:
+      context: ..
+      dockerfile: infra/Dockerfile
+    command: ['node', 'dist/parking-sync/main.js', '--watch']
+    init: true
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgres://bike_parking:bike_parking@db:5432/bike_parking
+    depends_on:
+      db:
+        condition: service_healthy
+
 volumes:
   db:
