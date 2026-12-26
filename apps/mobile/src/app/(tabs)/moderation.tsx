@@ -4,7 +4,7 @@ import { useInfiniteQuery } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, FlatList, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { isActiveAdmin } from '../../features/moderation/access';
 import { reviewReason } from '../../features/moderation/labels';
@@ -47,7 +47,8 @@ export default function ModerationQueueScreen() {
   const error = <LoadError message="Не удалось загрузить заявки" onRetry={reload} />;
 
   return (
-    <View style={styles.screen}>
+    <View style={[styles.screen, { paddingTop: insets.top }]}>
+      <Text maxFontSizeMultiplier={1.5} accessibilityRole="header" style={[styles.heading, { color: palette.text }]}>Модерация</Text>
       <View style={styles.filters}>
         <View style={styles.choices}>
           <Choice label="Парковки" selected={kind === 'spot'} onPress={() => setKind('spot')} />
@@ -70,7 +71,8 @@ export default function ModerationQueueScreen() {
             void refetch().finally(() => setPulled(false));
           }}
           contentInsetAdjustmentBehavior="never"
-          contentContainerStyle={[styles.list, { paddingBottom: insets.bottom + 16 }]}
+          // On iOS the insets include the tab bar. On Android NativeTabs already pads the content.
+          contentContainerStyle={[styles.list, { paddingBottom: (Platform.OS === 'ios' ? insets.bottom : 0) + 16 }]}
           ListHeaderComponent={queue.isError && items.length > 0 && !queue.isFetchNextPageError ? error : undefined}
           ListEmptyComponent={
             <View style={styles.center}>
@@ -137,6 +139,7 @@ function Choice({ label, selected, onPress }: { label: string; selected: boolean
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
+  heading: { fontSize: 30, fontWeight: '700', paddingTop: 16, paddingHorizontal: 20 },
   center: { flexGrow: 1, justifyContent: 'center', alignItems: 'center' },
   message: { fontSize: 16, lineHeight: 22, textAlign: 'center', paddingHorizontal: 16 },
   filters: { gap: 8, paddingVertical: 12, paddingHorizontal: 16 },

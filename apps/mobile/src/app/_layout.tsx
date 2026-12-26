@@ -26,7 +26,7 @@ function Navigator() {
       headerTintColor: palette.accent,
     }}>
       <Stack.Protected guard={onboarded}>
-        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack.Screen name="(tabs)" options={{ headerShown: false, title: 'Назад' }} />
         <Stack.Screen name="sign-in" options={{
           presentation: 'fullScreenModal',
           headerShown: false,
@@ -58,8 +58,7 @@ function Navigator() {
           contentStyle: { backgroundColor: welcomeBackground },
           statusBarStyle: Platform.OS === 'ios' ? 'light' : undefined,
         }} />
-        <Stack.Screen name="moderation/index" options={{ title: 'Модерация' }} />
-        <Stack.Screen name="moderation/[id]" options={{ title: 'Проверка заявки' }} />
+        <Stack.Screen name="moderation/[id]" options={{ title: 'Проверка заявки', headerBackButtonDisplayMode: 'minimal' }} />
         {['moderation/decision', 'moderation/photo'].map((name) => (
           <Stack.Screen key={name} name={name} options={{
             presentation: 'fullScreenModal',

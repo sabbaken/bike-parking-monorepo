@@ -2,7 +2,6 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { ActivityIndicator, Alert, Linking, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { isActiveAdmin } from '../../features/moderation/access';
 import { legalLinks } from '../../features/auth/legal-links';
 import { ListGroup, ListRow } from '../../features/parking/list-group';
 import { LoadError } from '../../features/parking/load-error';
@@ -73,7 +72,6 @@ export default function SettingsScreen() {
         {user ? (
           <ListGroup title="Аккаунт">
             <Text maxFontSizeMultiplier={2} style={[styles.name, { color: palette.text }]}>{user.name}</Text>
-            {isActiveAdmin(user) && <ListRow label="Модерация" chevron onPress={() => router.push('/moderation')} />}
           </ListGroup>
         ) : session.isPending ? <ActivityIndicator color={palette.secondary} /> : session.error ? (
           <LoadError message="Не удалось загрузить аккаунт" onRetry={() => void session.refetch()} />
