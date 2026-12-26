@@ -27,7 +27,7 @@ interface QueueRow extends Coordinates {
   revision: number;
 }
 
-const queueColumns = `s.id AS spot_id, s.number, s.moderation_reason AS reason,
+const queueColumns = `s.id AS spot_id, s.number,
   ST_Y(s.location) AS latitude, ST_X(s.location) AS longitude, u.nickname AS author`;
 
 function toQueueItem({
@@ -69,13 +69,15 @@ export class ModerationReadService {
   ) {
     const query =
       kind === 'spot'
-        ? `SELECT s.id, s.status, s.created_at, s.moderation_revision AS revision, ${queueColumns}
+        ? `SELECT s.id, s.status, s.created_at, s.moderation_revision AS revision, s.moderation_reason AS reason, ${queueColumns}
          FROM parking_spots s LEFT JOIN "user" u ON u.id = s.author_id
          WHERE ($1::boolean OR s.status = 'pending') AND s.status <> 'deleted' AND ($2::uuid IS NULL OR (s.created_at, s.id) <
            (SELECT c.created_at, c.id FROM parking_spots c WHERE c.id = $2))
            AND ($4::uuid IS NULL OR s.author_id = $4)
          ORDER BY s.created_at DESC, s.id DESC LIMIT $3`
-        : `SELECT p.id, p.status, p.created_at, p.moderation_revision AS revision, ${queueColumns}
+        : `SELECT p.id, p.status, p.created_at, p.moderation_revision AS revision,
+           -- Photos sent together with the parking have the same timestamp.
+           CASE WHEN p.created_at > s.created_at THEN 'additional_photo' ELSE s.moderation_reason END AS reason, ${queueColumns}
          FROM parking_photos p JOIN parking_spots s ON s.id = p.spot_id
          LEFT JOIN "user" u ON u.id = p.author_id
          WHERE ($1::boolean OR (p.status = 'pending' AND s.status IN ('pending', 'published')))
@@ -108,7 +110,7 @@ export class ModerationReadService {
       original: Coordinates | null;
       submitted: ModerationReview['spot']['submittedPosition'];
     })[] = await this.db.query(
-      `SELECT s.id, s.status, s.created_at, s.moderation_revision AS revision, s.author_id, ${queueColumns},
+      `SELECT s.id, s.status, s.created_at, s.moderation_revision AS revision, s.author_id, s.moderation_reason AS reason, ${queueColumns},
          (SELECT a.previous->'coordinates' FROM moderation_actions a
           WHERE a.spot_id = s.id AND a.action = 'edit_coordinates'
           ORDER BY a.created_at, a.id LIMIT 1) AS original,

@@ -1,15 +1,21 @@
 import { submissionLimits } from '@bike-parking/contracts';
+import { addPhotoMutationOptions, ApiError, parkingKeys } from '@bike-parking/queries';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { CameraView, useCameraPermissions } from 'expo-camera';
+import { randomUUID } from 'expo-crypto';
 import { File } from 'expo-file-system';
 import { Image } from 'expo-image';
-import { router, useIsFocused, useLocalSearchParams } from 'expo-router';
+import { router, useIsFocused, useLocalSearchParams, usePreventRemove } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useState } from 'react';
-import { Alert, AppState, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, AppState, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useDispatch, useSelector } from 'react-redux';
 import { maxFontScale, WelcomeButton, welcomeBackground } from '../features/auth/welcome-layout';
-import { deleteDraftPhoto } from '../features/submissions/draft-files';
+import { deleteDraftPhoto, photoForm } from '../features/submissions/draft-files';
+import { submissionMessages } from '../features/submissions/submission-labels';
+import { apiUrl } from '../lib/api-url';
+import { sessionHeaders } from '../lib/auth-client';
 import { confirmPhoto, type DraftPhoto } from '../state/parking-draft';
 import { store, type RootState } from '../state/store';
 
@@ -18,7 +24,9 @@ export default function ParkingCameraScreen() {
   const insets = useSafeAreaInsets();
   const draftKey = useSelector((state: RootState) => state.parkingDraft?.key);
   const dispatch = useDispatch();
-  const { replace: index } = useLocalSearchParams<{ replace?: string }>();
+  // With `spot` the photo goes straight to an existing parking and not to the draft of a new one.
+  const { replace: index, spot } = useLocalSearchParams<{ replace?: string; spot?: string }>();
+  const available = !!spot || !!draftKey;
   const replace = index !== undefined && /^\d+$/.test(index) ? Number(index) : undefined;
   const [permission, requestPermission, getPermission] = useCameraPermissions();
   const [photo, setPhoto] = useState<DraftPhoto>();
@@ -29,6 +37,12 @@ export default function ParkingCameraScreen() {
   const pendingPhoto = useRef<DraftPhoto | undefined>(undefined);
   const mounted = useRef(true);
   const captureLock = useRef(false);
+  const uploadKey = useRef<string | undefined>(undefined);
+  const uploadLock = useRef(false);
+  const queryClient = useQueryClient();
+  const upload = useMutation(addPhotoMutationOptions(apiUrl, sessionHeaders));
+  const [sending, setSending] = useState(false);
+  const allowRemoval = usePreventRemove(sending, () => undefined);
 
   useEffect(() => {
     mounted.current = true;
@@ -48,14 +62,14 @@ export default function ParkingCameraScreen() {
   }, [getPermission]);
 
   async function capture() {
-    if (captureLock.current || !ready || !draftKey) return;
+    if (captureLock.current || !ready || !available) return;
     captureLock.current = true;
     setCapturing(true);
     try {
       const image = await camera.current?.takePictureAsync({ quality: 0.8, imageType: 'jpg', exif: false });
       if (!image) return;
       const captured = { uri: image.uri };
-      if (!mounted.current || store.getState().parkingDraft?.key !== draftKey) {
+      if (!mounted.current || (!spot && store.getState().parkingDraft?.key !== draftKey)) {
         deleteDraftPhoto(captured);
         return;
       }
@@ -65,6 +79,8 @@ export default function ParkingCameraScreen() {
         return;
       }
       pendingPhoto.current = captured;
+      // Repeated attempts to send one photo share the key, so that it isn't added twice.
+      uploadKey.current = randomUUID();
       setReady(false);
       setPhoto(captured);
     } catch {
@@ -81,7 +97,37 @@ export default function ParkingCameraScreen() {
     setPhoto(undefined);
   }
 
+  async function send(id: string) {
+    const key = uploadKey.current;
+    if (!pendingPhoto.current || !key || uploadLock.current) return;
+    uploadLock.current = true;
+    setSending(true);
+    try {
+      await upload.mutateAsync({ id, key, form: photoForm([pendingPhoto.current]) });
+      void queryClient.invalidateQueries({ queryKey: parkingKeys.all });
+      allowRemoval();
+      router.back();
+      Alert.alert('Фото отправлено', 'Оно появится в карточке парковки после проверки.');
+    } catch (error) {
+      uploadLock.current = false;
+      setSending(false);
+      // The parking may have reached its limit in the meantime.
+      void queryClient.invalidateQueries({ queryKey: parkingKeys.all });
+      if (error instanceof ApiError && error.status === 401) {
+        Alert.alert('Сессия истекла', 'Войдите снова и повторите отправку.');
+        router.push('/sign-in');
+        return;
+      }
+      const message = error instanceof ApiError && error.code ? submissionMessages[error.code] : undefined;
+      Alert.alert('Не удалось отправить фото', message ?? 'Проверьте подключение и повторите.');
+    }
+  }
+
   function confirm() {
+    if (spot) {
+      void send(spot);
+      return;
+    }
     const draft = store.getState().parkingDraft;
     if (!pendingPhoto.current || !draft || draft.key !== draftKey) return;
     const replaced = replace === undefined ? undefined : draft.photos[replace];
@@ -92,14 +138,14 @@ export default function ParkingCameraScreen() {
     router.back();
   }
 
-  if (!draftKey || !permission?.granted) {
+  if (!available || !permission?.granted) {
     return (
       <View style={[styles.screen, styles.permission, { paddingTop: insets.top, paddingBottom: insets.bottom + 28 }]}>
         <StatusBar style="light" />
         <Text maxFontSizeMultiplier={maxFontScale} style={styles.message}>
-          {draftKey ? 'Доступ к камере нужен, чтобы сделать снимок парковки.' : 'Откройте камеру из черновика парковки.'}
+          {available ? 'Доступ к камере нужен, чтобы сделать снимок парковки.' : 'Откройте камеру из черновика парковки.'}
         </Text>
-        {!!draftKey && !!permission && (
+        {available && !!permission && (
           <WelcomeButton label={permission.canAskAgain ? 'Разрешить доступ' : 'Открыть настройки'} onPress={() => {
             const action = permission.canAskAgain ? requestPermission : Linking.openSettings;
             void action().catch(() => Alert.alert('Не удалось открыть настройки камеры'));
@@ -122,10 +168,12 @@ export default function ParkingCameraScreen() {
         )}
       </View>
       <View style={[styles.bar, { marginBottom: insets.bottom }]}>
-        {photo ? (
+        {sending ? (
+          <ActivityIndicator accessibilityLabel="Отправляем фото" color="#fff" style={styles.preview} />
+        ) : photo ? (
           <>
             <BarButton label="Переснять" onPress={retake} />
-            <BarButton label="Использовать фото" wraps onPress={confirm} />
+            <BarButton label={spot ? 'Отправить на проверку' : 'Использовать фото'} wraps onPress={confirm} />
           </>
         ) : (
           <>

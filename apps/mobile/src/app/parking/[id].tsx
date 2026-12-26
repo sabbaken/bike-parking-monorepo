@@ -1,5 +1,5 @@
-import type { Coordinates } from '@bike-parking/contracts';
-import { spotQueryOptions } from '@bike-parking/queries';
+import { submissionLimits, type Coordinates } from '@bike-parking/contracts';
+import { photoAccessQueryOptions, spotQueryOptions } from '@bike-parking/queries';
 import { useQuery } from '@tanstack/react-query';
 import { GlassView, isLiquidGlassAvailable } from 'expo-glass-effect';
 import { Image } from 'expo-image';
@@ -12,7 +12,7 @@ import { LoadError } from '../../features/parking/load-error';
 import { PillButton } from '../../features/parking/pill-button';
 import { apiUrl } from '../../lib/api-url';
 import { usePalette } from '../../lib/appearance';
-import { authClient } from '../../lib/auth-client';
+import { authClient, sessionHeaders } from '../../lib/auth-client';
 import { canChooseNavigationApp, openRoute } from '../../lib/navigation';
 import type { RootState } from '../../state/store';
 
@@ -23,7 +23,10 @@ const photoGap = 10;
 export default function SpotScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const spot = useQuery(spotQueryOptions(apiUrl, id));
-  const admin = isActiveAdmin(authClient.useSession().data?.user);
+  const session = authClient.useSession();
+  const userId = session.data?.user.id;
+  const admin = isActiveAdmin(session.data?.user);
+  const photoAccess = useQuery({ ...photoAccessQueryOptions(apiUrl, userId ?? '', id, sessionHeaders), enabled: !!userId });
   const navigationApp = useSelector((state: RootState) => state.settings.navigationApp);
   const palette = usePalette();
   const insets = useSafeAreaInsets();
@@ -31,6 +34,10 @@ export default function SpotScreen() {
   // iOS adds the bottom inset to a sheet that fits its content.
   const paddingBottom = Platform.OS === 'ios' ? 4 : insets.bottom + 16;
   const data = spot.isError ? undefined : spot.data;
+  // Without an account the server can't tell, so the public photos decide whether to offer signing in.
+  const canAddPhoto = userId
+    ? !!photoAccess.data?.canAdd
+    : !session.isPending && !!data && data.photos.length < submissionLimits.spotPhotos;
   // Two whole cards and the edge of the third.
   const photoWidth = Math.min(200, (width - sideInset - 2 * photoGap - 8) / 2);
   const photoStyle = [styles.photo, { width: photoWidth, backgroundColor: palette.surface }];
@@ -71,9 +78,10 @@ export default function SpotScreen() {
         </View>
       )}
       {spot.isError && <LoadError message="Не удалось загрузить парковку" onRetry={() => void spot.refetch()} />}
-      {data && (data.photos.length === 0 ? (
+      {data?.photos.length === 0 && (
         <Text maxFontSizeMultiplier={2} style={[styles.empty, { color: palette.secondary }]}>Опубликованных фото пока нет.</Text>
-      ) : (
+      )}
+      {data && (data.photos.length > 0 || canAddPhoto) && (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.photos}>
           {data.photos.map((photo, index) => (
             <Pressable
@@ -85,8 +93,21 @@ export default function SpotScreen() {
               <Image cachePolicy="none" source={photo.thumbnailUrl} contentFit="cover" style={photoStyle} />
             </Pressable>
           ))}
+          {canAddPhoto && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Добавить фото"
+              onPress={() => {
+                if (userId) router.push({ pathname: '/parking-camera', params: { spot: id } });
+                else router.push('/sign-in');
+              }}
+              style={({ pressed }) => [photoStyle, styles.addPhoto, pressed && styles.pressed]}
+            >
+              <Image source={require('../../../assets/plus.svg')} tintColor={palette.text} style={styles.addIcon} />
+            </Pressable>
+          )}
         </ScrollView>
-      ))}
+      )}
       {data && (
         <View style={styles.action}>
           <PillButton label="Маршрут" icon={require('../../../assets/location-arrow.svg')} onPress={() => navigate(data.coordinates)} />
@@ -122,4 +143,7 @@ const styles = StyleSheet.create({
   photos: { gap: photoGap, paddingHorizontal: sideInset },
   loading: { flexDirection: 'row', overflow: 'hidden' },
   photo: { aspectRatio: 4 / 5, borderRadius: 12 },
+  addPhoto: { alignItems: 'center', justifyContent: 'center' },
+  addIcon: { width: 28, height: 28 },
+  pressed: { opacity: 0.6 },
 });

@@ -31,12 +31,14 @@ const parkingSummarySchema = z.object({
 });
 
 export const mapMarkerSchema = z.discriminatedUnion('kind', [
-  parkingSummarySchema.extend({ kind: z.literal('spot') }),
+  // Only the map tells whether there are published photos. A cluster has them if any of its parkings does.
+  parkingSummarySchema.extend({ kind: z.literal('spot'), hasPhotos: z.boolean().optional() }),
   z.object({
     kind: z.literal('cluster'),
     id: z.string(),
     coordinates: coordinatesSchema,
     count: z.number().int().min(2),
+    hasPhotos: z.boolean().optional(),
   }),
 ]);
 export type MapMarker = z.infer<typeof mapMarkerSchema>;

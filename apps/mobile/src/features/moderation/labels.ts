@@ -2,6 +2,7 @@ import type { PhotoDecision, SpotDecision } from '@bike-parking/contracts';
 
 const reasonLabels: Record<string, string> = {
   new_submission: 'Новая парковка',
+  additional_photo: 'Новое фото к парковке',
   possible_duplicate: 'Возможный дубликат',
   mocked_position: 'Позиция отмечена как имитированная',
 };

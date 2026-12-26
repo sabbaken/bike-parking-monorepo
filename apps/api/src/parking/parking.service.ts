@@ -14,6 +14,7 @@ interface MapRow extends Coordinates {
   cell_x: string;
   cell_y: string;
   count: number;
+  has_photos: boolean;
 }
 
 interface SpotRow extends Coordinates {
@@ -23,6 +24,10 @@ interface SpotRow extends Coordinates {
   address: string | null;
   photos: { id: string; key: string; thumbnailKey: string }[];
 }
+
+// From this zoom, about 200–500 m across a phone screen, every parking is shown separately, even if markers overlap:
+// otherwise parkings on the corners of one crossroad merge and their places can't be seen.
+const ungroupedZoom = 16;
 
 @Injectable()
 export class ParkingService {
@@ -49,28 +54,49 @@ export class ParkingService {
          )
        ),
        cells AS (
-         SELECT *, floor(ST_X(projected) / $5) AS cell_x, floor(ST_Y(projected) / $5) AS cell_y
+         SELECT *, floor(ST_X(projected) / $5) AS cell_x, floor(ST_Y(projected) / $5) AS cell_y,
+           id IN (
+             SELECT spot_id FROM parking_photos WHERE status = 'approved'
+               AND public_key IS NOT NULL AND public_thumbnail_key IS NOT NULL
+           ) AS has_photos
          FROM visible
        )
        SELECT min(id::text) AS id, min(number) AS number,
-         cell_x::text, cell_y::text, count(*)::int AS count,
+         cell_x::text, cell_y::text, count(*)::int AS count, bool_or(has_photos) AS has_photos,
          avg(ST_Y(location)) AS latitude, avg(ST_X(location)) AS longitude
        FROM cells
-       GROUP BY cell_x, cell_y, CASE WHEN $6::int >= 17 THEN id END
+       GROUP BY cell_x, cell_y, CASE WHEN $6::int >= $7::int THEN id END
        ORDER BY count(*) DESC, min(number)
        LIMIT 1500`,
-      [west, south, east, north, cellWidth, zoom],
+      [west, south, east, north, cellWidth, zoom, ungroupedZoom],
     );
     return {
       markers: rows.map(
-        ({ latitude, longitude, cell_x, cell_y, count, number, id }) => {
+        ({
+          latitude,
+          longitude,
+          cell_x,
+          cell_y,
+          count,
+          number,
+          id,
+          has_photos: hasPhotos,
+        }) => {
           const coordinates = { latitude, longitude };
-          if (count === 1) return { kind: 'spot', id, number, coordinates };
+          if (count === 1)
+            return {
+              kind: 'spot',
+              id,
+              number,
+              coordinates,
+              hasPhotos,
+            };
           return {
             kind: 'cluster',
             id: `${zoom}:${cell_x}:${cell_y}`,
             count,
             coordinates,
+            hasPhotos,
           };
         },
       ),

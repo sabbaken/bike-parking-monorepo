@@ -40,7 +40,12 @@ interface NativeMapProps {
 
 const noMarkers: MapMarker[] = [];
 const noPins: MapPin[] = [];
-const markerColor = '#0758e6';
+const defaultColor = '#0758e6';
+const noPhotosColor = '#7c8796';
+
+function markerColor(marker: MapMarker) {
+  return marker.hasPhotos === false ? noPhotosColor : defaultColor;
+}
 
 function markerLabel(marker: MapMarker) {
   return marker.kind === 'spot' ? 'P' : marker.count > 999 ? '999+' : String(marker.count);
@@ -58,7 +63,7 @@ const androidIcon = { pixels: 84, viewBox: '0 0 84 84', x: 42, fontFamily: 'sans
 // Icons repeat on every map, and null remembers a bitmap that could not be drawn.
 const bitmaps = new Map<string, ImageRef | null>();
 
-function iconKey(label: string, color = markerColor) {
+function iconKey(label: string, color: string) {
   return `${color} ${label}`;
 }
 
@@ -94,7 +99,7 @@ export function NativeParkingMap({
   const google = useRef<GoogleMaps.MapView>(null);
   const [, setDrawn] = useState('');
   const icons = useMemo(() => [...new Set([
-    ...markers.map((marker) => iconKey(markerLabel(marker))),
+    ...markers.map((marker) => iconKey(markerLabel(marker), markerColor(marker))),
     ...pins.map((pin) => iconKey(pin.label, pin.color)),
   ])].sort().join(','), [markers, pins]);
   const markerById = useMemo(() => new Map(markers.map((marker) => [marker.id, marker])), [markers]);
@@ -159,11 +164,11 @@ export function NativeParkingMap({
             backgroundColor: pin.color,
             textColor: '#00000000',
             text: pin.title,
-          })), ...markers.filter((marker) => bitmaps.has(iconKey(markerLabel(marker)))).map((marker) => ({
+          })), ...markers.filter((marker) => bitmaps.has(iconKey(markerLabel(marker), markerColor(marker)))).map((marker) => ({
             id: marker.id,
             coordinates: marker.coordinates,
-            icon: bitmaps.get(iconKey(markerLabel(marker))) ?? undefined,
-            backgroundColor: markerColor,
+            icon: bitmaps.get(iconKey(markerLabel(marker), markerColor(marker))) ?? undefined,
+            backgroundColor: markerColor(marker),
             textColor: '#00000000',
             // A title would be drawn under the circle. VoiceOver reads this invisible text instead,
             // and it is short because taps on it count as taps on the marker.
@@ -198,7 +203,7 @@ export function NativeParkingMap({
             coordinates: marker.coordinates,
             title: markerTitle(marker),
             showCallout: false,
-            icon: bitmaps.get(iconKey(markerLabel(marker))) ?? undefined,
+            icon: bitmaps.get(iconKey(markerLabel(marker), markerColor(marker))) ?? undefined,
             anchor: { x: 0.5, y: 0.5 },
           }))]}
           onCameraMove={onCameraMove}

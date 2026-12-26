@@ -5,6 +5,7 @@ import {
   submissionLimits,
   type Coordinates,
   type OwnParking,
+  type PhotoAccess,
 } from '@bike-parking/contracts';
 import {
   BadRequestException,
@@ -14,6 +15,7 @@ import {
   HttpStatus,
   Injectable,
   Logger,
+  NotFoundException,
   OnModuleDestroy,
   OnModuleInit,
   ServiceUnavailableException,
@@ -43,7 +45,7 @@ const ownSelect = `
   SELECT s.id, s.number, s.status, ST_Y(s.location) AS latitude, ST_X(s.location) AS longitude,
     s.created_at,
     coalesce((SELECT json_agg(json_build_object('id', p.id, 'status', p.status) ORDER BY p.created_at, p.id)
-      FROM parking_photos p WHERE p.spot_id = s.id), '[]'::json) AS photos
+      FROM parking_photos p WHERE p.spot_id = s.id AND p.author_id = s.author_id), '[]'::json) AS photos
   FROM parking_spots s`;
 
 function photoKeys(attempt: string, index: number) {
@@ -185,8 +187,58 @@ export class ParkingSubmissionsService
     });
   }
 
-  async submit(authorId: string, key: string, request: Request) {
+  submit(authorId: string, key: string, request: Request) {
     const receivedAt = Date.now();
+    return this.upload(
+      authorId,
+      key,
+      request,
+      (spotId) => this.recordedSpot(authorId, spotId),
+      (attemptId) => this.create(authorId, attemptId, receivedAt, request),
+    );
+  }
+
+  addPhoto(authorId: string, spotId: string, key: string, request: Request) {
+    return this.upload(
+      authorId,
+      key,
+      request,
+      () => this.photoAccess(authorId, spotId),
+      (attemptId) => this.createPhoto(authorId, spotId, attemptId, request),
+    );
+  }
+
+  // Photos in moderation take a place too. Rejected and hidden ones free it.
+  async photoAccess(
+    authorId: string,
+    spotId: string,
+    manager = this.db.manager,
+  ): Promise<PhotoAccess> {
+    const [row]: { active: boolean; total: number; own: number }[] =
+      await manager.query(
+        `SELECT EXISTS (SELECT 1 FROM "user" WHERE id = $1 AND status = 'active') AS active,
+           count(p.id)::int AS total, count(p.id) FILTER (WHERE p.author_id = $1)::int AS own
+         FROM parking_spots s LEFT JOIN parking_photos p
+           ON p.spot_id = s.id AND p.status IN ('pending', 'approved')
+         WHERE s.id = $2 AND s.status = 'published' GROUP BY s.id`,
+        [authorId, spotId],
+      );
+    if (!row) throw new NotFoundException({ code: 'NOT_FOUND' });
+    return {
+      canAdd:
+        row.active &&
+        row.total < submissionLimits.spotPhotos &&
+        row.own < submissionLimits.photos,
+    };
+  }
+
+  private async upload<Result>(
+    authorId: string,
+    key: string,
+    request: Request,
+    recorded: (spotId: string) => Promise<Result>,
+    create: (attemptId: string) => Promise<Result>,
+  ) {
     const [existing]: UploadAttempt[] = await this.db.query(
       `SELECT id, spot_id FROM parking_upload_attempts
        WHERE author_id = $1 AND idempotency_key = $2 AND state = 'submitted'`,
@@ -194,7 +246,7 @@ export class ParkingSubmissionsService
     );
     if (existing?.spot_id) {
       request.resume();
-      return this.recordedSpot(authorId, existing.spot_id);
+      return recorded(existing.spot_id);
     }
     if (this.running >= 2)
       throw new ServiceUnavailableException({ code: submissionError.busy });
@@ -205,9 +257,9 @@ export class ParkingSubmissionsService
       attempt = await this.reserve(authorId, key);
       if (attempt.spot_id) {
         request.resume();
-        return await this.recordedSpot(authorId, attempt.spot_id);
+        return await recorded(attempt.spot_id);
       }
-      return await this.create(authorId, attempt.id, receivedAt, request);
+      return await create(attempt.id);
     } catch (error) {
       if (attempt && !attempt.spot_id) {
         await this.db
@@ -224,6 +276,69 @@ export class ParkingSubmissionsService
     } finally {
       this.running--;
     }
+  }
+
+  private async storePhotos(attemptId: string, photos: Buffer[]) {
+    const keys: ReturnType<typeof photoKeys>[] = [];
+    for (const [index, photo] of photos.entries()) {
+      const processed = await processPhoto(photo);
+      const key = photoKeys(attemptId, index);
+      try {
+        await this.storage.putPrivate(key.full, processed.full);
+        await this.storage.putPrivate(key.thumbnail, processed.thumbnail);
+      } catch {
+        throw new ServiceUnavailableException({
+          code: submissionError.storageUnavailable,
+        });
+      }
+      keys.push(key);
+    }
+    return keys;
+  }
+
+  private async lockAttempt(manager: EntityManager, attemptId: string) {
+    const [upload]: { id: string }[] = await manager.query(
+      `SELECT id FROM parking_upload_attempts
+       WHERE id = $1 AND state = 'uploading' AND cleanup_after > now() FOR UPDATE`,
+      [attemptId],
+    );
+    if (!upload)
+      throw new ConflictException({ code: submissionError.inProgress });
+  }
+
+  private async createPhoto(
+    authorId: string,
+    spotId: string,
+    attemptId: string,
+    request: Request,
+  ) {
+    const { photos } = await readParkingUpload(request, 1);
+    const requireAccess = async (manager?: EntityManager) => {
+      const { canAdd } = await this.photoAccess(authorId, spotId, manager);
+      if (!canAdd)
+        throw new ConflictException({ code: submissionError.photoLimit });
+    };
+    await requireAccess();
+    const [{ full, thumbnail }] = await this.storePhotos(attemptId, photos);
+    return this.db.transaction(async (manager) => {
+      await this.requireActiveAccount(manager, authorId);
+      await this.lockAttempt(manager, attemptId);
+      // Simultaneous uploads for one parking must not exceed the limit together.
+      await manager.query(
+        'SELECT id FROM parking_spots WHERE id = $1 FOR UPDATE',
+        [spotId],
+      );
+      await requireAccess(manager);
+      await manager.query(
+        `INSERT INTO parking_photos (spot_id, author_id, private_key, private_thumbnail_key) VALUES ($1,$2,$3,$4)`,
+        [spotId, authorId, full, thumbnail],
+      );
+      await manager.query(
+        "UPDATE parking_upload_attempts SET state = 'submitted', spot_id = $2 WHERE id = $1",
+        [attemptId, spotId],
+      );
+      return this.photoAccess(authorId, spotId, manager);
+    });
   }
 
   private async create(
@@ -250,29 +365,10 @@ export class ParkingSubmissionsService
         ? 'possible_duplicate'
         : 'new_submission';
 
-    const keys: ReturnType<typeof photoKeys>[] = [];
-    for (const [index, photo] of photos.entries()) {
-      const processed = await processPhoto(photo);
-      const key = photoKeys(attemptId, index);
-      try {
-        await this.storage.putPrivate(key.full, processed.full);
-        await this.storage.putPrivate(key.thumbnail, processed.thumbnail);
-      } catch {
-        throw new ServiceUnavailableException({
-          code: submissionError.storageUnavailable,
-        });
-      }
-      keys.push(key);
-    }
+    const keys = await this.storePhotos(attemptId, photos);
     return this.db.transaction(async (manager) => {
       await this.requireActiveAccount(manager, authorId);
-      const [upload]: { id: string }[] = await manager.query(
-        `SELECT id FROM parking_upload_attempts
-         WHERE id = $1 AND state = 'uploading' AND cleanup_after > now() FOR UPDATE`,
-        [attemptId],
-      );
-      if (!upload)
-        throw new ConflictException({ code: submissionError.inProgress });
+      await this.lockAttempt(manager, attemptId);
       const [{ id }]: { id: string }[] = await manager.query(
         `INSERT INTO parking_spots (author_id, location, moderation_reason, submitted_position, submitted_accuracy)
          VALUES ($1, ST_SetSRID(ST_Point($2, $3), 4326), $4, ST_SetSRID(ST_Point($5, $6), 4326), $7) RETURNING id`,

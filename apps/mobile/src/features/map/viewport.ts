@@ -1,5 +1,5 @@
 import type { MapViewport } from '@bike-parking/contracts';
-import { Platform } from 'react-native';
+import { Dimensions, Platform } from 'react-native';
 import type { MapRegion } from '../../state/store';
 import type { CameraChange } from './native-map';
 
@@ -20,12 +20,17 @@ export function cameraZoom({ zoom, latitudeDelta, longitudeDelta }: CameraChange
   return Platform.OS === 'ios' ? Math.log2(360 / Math.min(latitudeDelta, longitudeDelta)) : zoom;
 }
 
+// A marker is a circle up to 50 points wide. Parkings slightly outside the screen are requested too,
+// so that a marker doesn't disappear while a part of it is still visible.
+const markerMargin = 32;
+
 const wrapLongitude = (value: number) => ((value + 180) % 360 + 360) % 360 - 180;
 export function toViewport(event: CameraChange): MapViewport | undefined {
   const { latitude, longitude } = event.coordinates;
   if (latitude === undefined || longitude === undefined || !Number.isFinite(event.zoom)) return;
-  const width = Math.min(360, event.longitudeDelta);
-  const height = Math.min(180, event.latitudeDelta);
+  const screen = Dimensions.get('window');
+  const width = Math.min(360, event.longitudeDelta * (1 + 2 * markerMargin / screen.width));
+  const height = Math.min(180, event.latitudeDelta * (1 + 2 * markerMargin / screen.height));
   if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0) return;
   return {
     west: width === 360 ? -180 : wrapLongitude(longitude - width / 2),

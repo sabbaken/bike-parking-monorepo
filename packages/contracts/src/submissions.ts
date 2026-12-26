@@ -8,7 +8,10 @@ export const submissionLimits = {
   // With a worse accuracy the author has to place the marker by hand.
   accuracyMeters: 50,
   duplicateRadiusMeters: 35,
-  photos: 3,
+  // Photos of one author on one parking, including the ones sent with a new parking.
+  photos: 2,
+  // Photos of all authors on one parking.
+  spotPhotos: 3,
   photoBytes: 12 * 1024 * 1024,
 } as const;
 
@@ -33,6 +36,7 @@ export const submissionError = {
   duplicate: 'NEARBY_PARKING',
   photoRequired: 'PHOTO_REQUIRED',
   tooManyPhotos: 'TOO_MANY_PHOTOS',
+  photoLimit: 'PHOTO_LIMIT_REACHED',
   uploadTooLarge: 'UPLOAD_TOO_LARGE',
   uploadTimedOut: 'UPLOAD_TIMED_OUT',
   invalidPhoto: 'PHOTO_INVALID',
@@ -65,6 +69,10 @@ export const nearbyParkingSchema = z.object({
   distanceMeters: z.number().nonnegative(),
 });
 export const nearbyParkingResponseSchema = z.object({ spots: z.array(nearbyParkingSchema) });
+
+// Whether the current user can send one more photo of the parking.
+export const photoAccessSchema = z.object({ canAdd: z.boolean() });
+export type PhotoAccess = z.infer<typeof photoAccessSchema>;
 
 export const ownParkingSchema = z.object({
   id: z.string().uuid(),

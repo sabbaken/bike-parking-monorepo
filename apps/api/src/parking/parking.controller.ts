@@ -23,6 +23,23 @@ import type { BikeParkingSession } from '../auth/auth';
 import { ParkingSubmissionsService } from './parking-submissions.service';
 import { ParkingService } from './parking.service';
 
+function requireUpload(
+  session: BikeParkingSession,
+  key: string | undefined,
+): asserts key is string {
+  if (
+    !key ||
+    !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+      key,
+    )
+  ) {
+    throw new BadRequestException({ code: submissionError.invalidInput });
+  }
+  if (session.user.status !== 'active') {
+    throw new ForbiddenException({ code: submissionError.accountInactive });
+  }
+}
+
 @Controller('parking')
 export class ParkingController {
   constructor(
@@ -71,18 +88,30 @@ export class ParkingController {
     @Req() request: Request,
     @Headers('idempotency-key') key?: string,
   ) {
-    if (
-      !key ||
-      !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
-        key,
-      )
-    ) {
-      throw new BadRequestException({ code: submissionError.invalidInput });
-    }
-    if (session.user.status !== 'active') {
-      throw new ForbiddenException({ code: submissionError.accountInactive });
-    }
+    requireUpload(session, key);
     return this.submissions.submit(session.user.id, key, request);
+  }
+
+  @Header('Cache-Control', 'private, no-store')
+  @Get(':id/photo-access')
+  @UseGuards(AuthGuard)
+  photoAccess(
+    @Session() session: BikeParkingSession,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.submissions.photoAccess(session.user.id, id);
+  }
+
+  @Post(':id/photos')
+  @UseGuards(AuthGuard)
+  addPhoto(
+    @Session() session: BikeParkingSession,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Req() request: Request,
+    @Headers('idempotency-key') key?: string,
+  ) {
+    requireUpload(session, key);
+    return this.submissions.addPhoto(session.user.id, id, key, request);
   }
 
   @Header('Cache-Control', 'no-store')

@@ -2,6 +2,7 @@ import {
   nearbyParkingResponseSchema,
   ownParkingResponseSchema,
   ownParkingSchema,
+  photoAccessSchema,
   type Coordinates,
 } from '@bike-parking/contracts';
 import { infiniteQueryOptions, mutationOptions, queryOptions } from '@tanstack/react-query';
@@ -12,6 +13,8 @@ type SessionHeaders = () => Promise<HeadersInit | undefined>;
 
 export const submissionKeys = {
   mine: (baseUrl: string, userId: string) => ['parking', 'mine', baseUrl, userId] as const,
+  photoAccess: (baseUrl: string, userId: string, id: string) =>
+    ['parking', 'photo-access', baseUrl, userId, id] as const,
   nearby: (baseUrl: string, userId: string, coordinates: Coordinates | null) =>
     ['parking', 'nearby', baseUrl, userId, coordinates] as const,
 };
@@ -60,6 +63,26 @@ export function createParkingMutationOptions(baseUrl: string, sessionHeaders: Se
       const headers = new Headers(await sessionHeaders());
       headers.set('Idempotency-Key', key);
       return fetchApi(baseUrl, '/parking', ownParkingSchema, { method: 'POST', headers, body: form });
+    },
+  });
+}
+
+export function photoAccessQueryOptions(baseUrl: string, userId: string, id: string, sessionHeaders: SessionHeaders) {
+  return queryOptions({
+    queryKey: submissionKeys.photoAccess(baseUrl, userId, id),
+    queryFn: async ({ signal }) => fetchApi(baseUrl, `/parking/${encodeURIComponent(id)}/photo-access`, photoAccessSchema, {
+      headers: await sessionHeaders(),
+      signal,
+    }),
+  });
+}
+
+export function addPhotoMutationOptions(baseUrl: string, sessionHeaders: SessionHeaders) {
+  return mutationOptions({
+    mutationFn: async ({ id, key, form }: { id: string; key: string; form: FormData }) => {
+      const headers = new Headers(await sessionHeaders());
+      headers.set('Idempotency-Key', key);
+      return fetchApi(baseUrl, `/parking/${encodeURIComponent(id)}/photos`, photoAccessSchema, { method: 'POST', headers, body: form });
     },
   });
 }

@@ -8,14 +8,16 @@ import busboy from 'busboy';
 import type { Request } from 'express';
 import { Transform } from 'node:stream';
 
-const maxBodyBytes =
-  submissionLimits.photos * submissionLimits.photoBytes + 64 * 1024;
 const invalidInput = () =>
   new BadRequestException({ code: submissionError.invalidInput });
 const oversized = () =>
   new PayloadTooLargeException({ code: submissionError.uploadTooLarge });
 
-export function readParkingUpload(request: Request) {
+export function readParkingUpload(
+  request: Request,
+  maxPhotos: number = submissionLimits.photos,
+) {
+  const maxBodyBytes = maxPhotos * submissionLimits.photoBytes + 64 * 1024;
   const size = Number(request.headers['content-length'] ?? 0);
   if (size > maxBodyBytes) throw oversized();
   if (!request.is('multipart/form-data')) throw invalidInput();
@@ -24,11 +26,11 @@ export function readParkingUpload(request: Request) {
     parser = busboy({
       headers: request.headers,
       limits: {
-        files: submissionLimits.photos,
+        files: maxPhotos,
         fileSize: submissionLimits.photoBytes + 1,
         fields: 1,
         fieldSize: 4096,
-        parts: submissionLimits.photos + 2,
+        parts: maxPhotos + 2,
       },
     });
   } catch {
