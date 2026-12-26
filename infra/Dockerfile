@@ -14,7 +14,10 @@ COPY packages/queries/package.json packages/queries/package.json
 RUN pnpm --filter @bike-parking/api... install --frozen-lockfile
 COPY apps/api apps/api
 COPY packages/contracts packages/contracts
-RUN pnpm build:api && pnpm --filter @bike-parking/api deploy --legacy --prod /opt/api
+# The deployed API does not include mobile packages, so their patches stay unused.
+RUN pnpm build:api \
+    && printf '\nallowUnusedPatches: true\n' >> pnpm-workspace.yaml \
+    && pnpm --filter @bike-parking/api deploy --legacy --prod /opt/api
 
 FROM node:24-bookworm-slim AS runtime
 WORKDIR /app

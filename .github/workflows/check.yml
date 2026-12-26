@@ -15,3 +15,44 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm check
       - run: pnpm --filter @bike-parking/api test:e2e --runInBand
+
+  release-api:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    needs: check
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      packages: write
+    concurrency:
+      group: api-release
+      cancel-in-progress: false
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Publish API image and release for a new version
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=$(jq -er .version apps/api/package.json)
+          tag="api-v${version}"
+          released=$(gh release list --limit 1000 --json tagName --jq "any(.[]; .tagName == \"$tag\")")
+          if [ "$released" = true ]; then
+            echo "$tag is already released, skipping." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          repository="ghcr.io/${GITHUB_REPOSITORY,,}-api"
+          image="$repository:$version"
+          latest="$repository:latest"
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker build -f infra/Dockerfile \
+            --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            -t "$image" -t "$latest" .
+          docker push "$image"
+          docker push "$latest"
+          digest=$(docker inspect --format '{{index .RepoDigests 0}}' "$image")
+          # The release is created last: if a step above fails, a rerun builds the version again.
+          gh release create "$tag" --target "$GITHUB_SHA" --title "$tag" --generate-notes \
+            --notes "Image: \`$image\`. Immutable reference: \`$digest\`."
