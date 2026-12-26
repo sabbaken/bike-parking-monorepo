@@ -17,6 +17,10 @@ export interface ParkingDraft {
   mapRevision: number;
 }
 
+// The simulator has no camera, so packages/screenshots fills a new draft with its own photos. Empty in all other builds.
+const photoUrls: string | undefined = process.env.EXPO_PUBLIC_SCREENSHOT_PHOTOS;
+const screenshotPhotos: DraftPhoto[] = photoUrls ? photoUrls.split(',').map((uri) => ({ uri })) : [];
+
 export function isInaccurate(position: PositionMeasurement | null | undefined) {
   return !!position && position.accuracy > submissionLimits.accuracyMeters;
 }
@@ -30,7 +34,7 @@ const draft = createSlice({
   initialState: null as ParkingDraft | null,
   reducers: {
     beginDraft(_state, { payload }: PayloadAction<Pick<ParkingDraft, 'key' | 'ownerId'>>) {
-      return { ...payload, coordinates: null, position: null, moved: false, photos: [], dirty: false, mapRevision: 0 };
+      return { ...payload, coordinates: null, position: null, moved: false, photos: screenshotPhotos, dirty: false, mapRevision: 0 };
     },
     discardDraft() {
       return null;

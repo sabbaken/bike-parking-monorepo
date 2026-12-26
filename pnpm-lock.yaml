@@ -535,6 +535,12 @@ importers:
         specifier: ~5.9.3
         version: 5.9.3
 
+  packages/screenshots:
+    dependencies:
+      '@bike-parking/i18n':
+        specifier: workspace:*
+        version: link:../i18n
+
 packages:
 
   2g@1.0.1:

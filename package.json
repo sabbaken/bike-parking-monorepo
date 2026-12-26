@@ -18,6 +18,8 @@
     "migration:run": "pnpm --filter @bike-parking/api migration:run",
     "migration:revert": "pnpm --filter @bike-parking/api migration:revert",
     "parking:sync": "docker compose -f infra/compose.yaml run --rm --build parking-sync node dist/parking-sync/main.js",
+    "screenshots": "pnpm --filter @bike-parking/screenshots capture",
+    "screenshots:store": "pnpm --filter @bike-parking/screenshots run store",
     "build:api": "pnpm -r --filter @bike-parking/api... build",
     "build:packages": "pnpm -r --filter './packages/*' build",
     "typecheck": "pnpm build:packages && pnpm -r typecheck",

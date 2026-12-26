@@ -1,0 +1,13 @@
+// Applied by capture.mjs to the release build only for screenshots. The project in apps/mobile/android stays as it is.
+def manifest = new File(initscript.sourceFile.parentFile, "android-manifest.xml")
+
+allprojects {
+    plugins.withId("com.android.application") {
+        // The mock API has no HTTPS, and Android forbids plain HTTP in release builds.
+        android.sourceSets.release.manifest.srcFile(manifest)
+    }
+    plugins.withId("com.facebook.react") {
+        // Metro caches files together with the values of EXPO_PUBLIC_* variables.
+        extensions.getByName("react").extraPackagerArgs.set(["--reset-cache"])
+    }
+}

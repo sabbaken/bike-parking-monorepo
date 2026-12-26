@@ -1,0 +1,13 @@
+{
+  "name": "@bike-parking/screenshots",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "capture": "node capture.mjs",
+    "store": "pnpm --filter @bike-parking/i18n build && node store.mjs"
+  },
+  "dependencies": {
+    "@bike-parking/i18n": "workspace:*"
+  }
+}
