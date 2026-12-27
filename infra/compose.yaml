@@ -33,6 +33,8 @@ services:
     build:
       context: ..
       dockerfile: infra/Dockerfile
+      pull: true
+      no_cache: true
     command: ['sh', '-ec', 'node node_modules/typeorm/cli.js migration:run -d dist/database/data-source.js && exec node dist/main.js']
     env_file:
       - path: ../.env
@@ -67,6 +69,8 @@ services:
     build:
       context: ..
       dockerfile: infra/Dockerfile
+      pull: true
+      no_cache: true
     command: ['node', 'dist/parking-sync/main.js', '--watch']
     init: true
     restart: unless-stopped

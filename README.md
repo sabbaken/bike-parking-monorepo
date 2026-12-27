@@ -4,7 +4,7 @@ React Native и Expo в `apps/mobile`, NestJS в `apps/api`, сайт на Next.
 
 ## Локальный запуск
 
-Нужны Node.js 26, pnpm 12.31.0 и Docker с Compose. Настройки API можно переопределить в корневом `.env` на основе `.env.example`. Для сборки приложения также нужны Xcode или Android SDK и JDK.
+Нужны последние стабильные версии Node.js 26 и pnpm 12, а также Docker с Compose. Чтобы обновить локальные инструменты через nvm и npm, выполните `nvm install` и затем `npm install --global pnpm@latest-12`. Настройки API можно переопределить в корневом `.env` на основе `.env.example`. Для сборки приложения также нужны Xcode или Android SDK и JDK.
 
 ```sh
 pnpm install --frozen-lockfile

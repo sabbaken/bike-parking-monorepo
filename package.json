@@ -1,12 +1,12 @@
 {
   "name": "bike-parking",
   "private": true,
-  "packageManager": "pnpm@12.31.0",
   "engines": {
-    "node": "^26.12.1"
+    "node": "26.x",
+    "pnpm": "12.x"
   },
   "scripts": {
-    "dev": "turbo run dev --filter=@bike-parking/api --filter=@bike-parking/mobile --filter=@bike-parking/web --env-mode=loose",
+    "dev": "turbo --skip-infer run dev --dangerously-disable-package-manager-check --filter=@bike-parking/api --filter=@bike-parking/mobile --filter=@bike-parking/web --env-mode=loose",
     "api": "pnpm build:packages && pnpm --filter @bike-parking/api start:dev",
     "mobile": "pnpm --filter @bike-parking/mobile start",
     "ios": "pnpm --filter @bike-parking/mobile ios",
