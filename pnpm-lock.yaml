@@ -181,10 +181,10 @@ importers:
         version: 2.2.0(react-native@0.88.2(@babel/core@7.29.21(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.21(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.4)(react@19.3.0)(supports-color@8.1.1))
       '@reduxjs/toolkit':
         specifier: ^2.17.0
-        version: 2.17.0(@types/react@19.3.4)(react-redux@9.3.3(@types/react@19.3.4)(react@19.3.0)(redux@5.0.1))(react@19.3.0)
+        version: 2.17.0(@types/react@19.3.4)(react-redux@9.3.2(@types/react@19.3.4)(react@19.3.0)(redux@5.0.1))(react@19.3.0)
       '@tanstack/react-query':
-        specifier: ^5.108.10
-        version: 5.108.10(@types/react@19.3.4)(react@19.3.0)
+        specifier: ^5.108.9
+        version: 5.108.9(@types/react@19.3.4)(react@19.3.0)
       better-auth:
         specifier: ^1.7.32
         version: 1.7.32(@types/react@19.3.4)(next@16.5.3(@babel/core@7.29.21(supports-color@8.1.1))(@types/node@26.6.12)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(pg@8.23.1)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
@@ -276,8 +276,8 @@ importers:
         specifier: 0.13.3
         version: 0.13.3(@babel/core@7.29.21(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.21(supports-color@8.1.1))(supports-color@8.1.1))(react-native@0.88.2(@babel/core@7.29.21(supports-color@8.1.1))(@react-native/metro-config@0.88.2(@babel/core@7.29.21(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.4)(react@19.3.0)(supports-color@8.1.1))(react@19.3.0)(supports-color@8.1.1)
       react-redux:
-        specifier: ^9.3.3
-        version: 9.3.3(@types/react@19.3.4)(react@19.3.0)(redux@5.0.1)
+        specifier: ^9.3.2
+        version: 9.3.2(@types/react@19.3.4)(react@19.3.0)(redux@5.0.1)
     devDependencies:
       '@react-native/metro-config':
         specifier: 0.88.2
@@ -372,14 +372,14 @@ importers:
   packages/i18n:
     dependencies:
       i18next:
-        specifier: ^27.2.17
-        version: 27.2.17(typescript@7.1.2)
+        specifier: ^27.2.16
+        version: 27.2.16(typescript@7.1.2)
       react:
         specifier: '>=19'
         version: 19.3.0
       react-i18next:
-        specifier: ^18.0.5
-        version: 18.0.5(@types/react@19.3.4)(i18next@27.2.17(typescript@7.1.2))(react@19.3.0)(typescript@7.1.2)
+        specifier: ^18.0.4
+        version: 18.0.4(@types/react@19.3.4)(i18next@27.2.16(typescript@7.1.2))(react@19.3.0)(typescript@7.1.2)
     devDependencies:
       typescript:
         specifier: ^7.1.2
@@ -392,7 +392,7 @@ importers:
         version: link:../contracts
       '@tanstack/react-query':
         specifier: ^5.90.0
-        version: 5.108.10(@types/react@19.3.4)(react@19.3.0)
+        version: 5.108.9(@types/react@19.3.4)(react@19.3.0)
     devDependencies:
       typescript:
         specifier: ^7.1.2
@@ -2759,11 +2759,11 @@ packages:
   '@tailwindcss/postcss@4.3.5':
     resolution: {integrity: sha512-FAV37Tlx9wBiT/hkfgVD0Q6CWsP2oUX3lf28nrfjW8+ksILjnpuFulUqWDfNR4/ZiEHHDRBX8DUTzD1Rys687A==}
 
-  '@tanstack/query-core@5.108.10':
-    resolution: {integrity: sha512-/zvNRtTcdAwooC1zwUYbKBGS+/hEb2cBDqYK7fNjVIa4MiNlURN6LL4Eagb3ZQexJoIGcgSq8j2rW4SyFMFGEg==}
+  '@tanstack/query-core@5.108.9':
+    resolution: {integrity: sha512-ymbA7PTXmWQPAxCnw6FyOzsQuUQih6RbA0SE3hUIVitjIbgR0uni2RBg/hmCs5TiPJlQTidtDfwK6DRUrb7zRw==}
 
-  '@tanstack/react-query@5.108.10':
-    resolution: {integrity: sha512-HkZpBMJxoi8ueAC2Zyz3QjcOIB6I0S6F2fkF07tH4M0SigD84rr+5VrIcavhfXgP9ihm67RE8WOiP53EpgzM6w==}
+  '@tanstack/react-query@5.108.9':
+    resolution: {integrity: sha512-YXyY8FDAJhBCoHvvHjbNCHsjIOgUMNMMmzrV+SMGzkMrLtxFOgPP7C0bvtEOQhYFmNqWVQa07xf93IbaX8aiww==}
     peerDependencies:
       '@types/react': ^18 || ^19
       react: ^18 || ^19
@@ -4960,8 +4960,8 @@ packages:
     resolution: {integrity: sha512-B4FFZ6q/T2jhhksgkbEW3HBvWIfDW85snkQgawt07S7J5QXTk6BkNV+0yAeZrM5QpMAdYlocGoljn0sJ/WQkFw==}
     engines: {node: '>=10.17.0'}
 
-  i18next@27.2.17:
-    resolution: {integrity: sha512-VZAEDI25uGsPVmOAeYk8a29XSGmTrJEP83ajqUNXWO301xSAV7/tWMcobE3nkPnI74dZtyo+f7qBLxHCQJYF1w==}
+  i18next@27.2.16:
+    resolution: {integrity: sha512-eSnnyDZknNWxoqasLCZxf6VsDFwIjLKgLExelNWn74t6rR/EgSE1IJB+KulmXCp2x9AGjGhCBEGUXVfg2HkJYw==}
     engines: {node: '>=22'}
     peerDependencies:
       typescript: ^5 || ^6 || ^7
@@ -6298,8 +6298,8 @@ packages:
     peerDependencies:
       react: '>=17.0.0'
 
-  react-i18next@18.0.5:
-    resolution: {integrity: sha512-XS4NF9IjE5BbQuRrK5kmcr+p3INDvUhOJZTYnrDx6R36onK61f142x9e3b/OmnAaD8c99n61fKe7guovi8Tjmg==}
+  react-i18next@18.0.4:
+    resolution: {integrity: sha512-RxdUjIJJXFtPy1V431Nq3C8kyZ00X19QUDMrKio8BvsvzNS+D6AyIe2RdY3QVABf9r56yacqz5rTZq9uxW+dXw==}
     engines: {node: '>=22'}
     peerDependencies:
       '@types/react': '*'
@@ -6385,8 +6385,8 @@ packages:
       '@types/react':
         optional: true
 
-  react-redux@9.3.3:
-    resolution: {integrity: sha512-fP3qV5wbxt6frixn4FPlFrwNZU2fbw2c8L3Xu8p0dpmP+YM9JFG3/A+tFb2559t84ZWJRRBERG+y9Ck/pXE66A==}
+  react-redux@9.3.2:
+    resolution: {integrity: sha512-epJxEu+axW2y3O8EwYmRoqYL9/rCc64hLuctha/jeuOIZZknev/n32liFE1gi3tOxJmZ9igUybStBNiNx/mCXg==}
     peerDependencies:
       '@types/react': ^18.2.25 || ^19
       react: ^18.0 || ^19
@@ -9967,7 +9967,7 @@ snapshots:
     optionalDependencies:
       '@types/react': 19.3.4
 
-  '@reduxjs/toolkit@2.17.0(@types/react@19.3.4)(react-redux@9.3.3(@types/react@19.3.4)(react@19.3.0)(redux@5.0.1))(react@19.3.0)':
+  '@reduxjs/toolkit@2.17.0(@types/react@19.3.4)(react-redux@9.3.2(@types/react@19.3.4)(react@19.3.0)(redux@5.0.1))(react@19.3.0)':
     dependencies:
       '@standard-schema/spec': 1.1.0
       '@standard-schema/utils': 0.3.0
@@ -9978,7 +9978,7 @@ snapshots:
     optionalDependencies:
       '@types/react': 19.3.4
       react: 19.3.0
-      react-redux: 9.3.3(@types/react@19.3.4)(react@19.3.0)(redux@5.0.1)
+      react-redux: 9.3.2(@types/react@19.3.4)(react@19.3.0)(redux@5.0.1)
 
   '@rtsao/scc@1.1.0': {}
 
@@ -10106,11 +10106,11 @@ snapshots:
       postcss: 8.5.35
       tailwindcss: 4.3.5
 
-  '@tanstack/query-core@5.108.10': {}
+  '@tanstack/query-core@5.108.9': {}
 
-  '@tanstack/react-query@5.108.10(@types/react@19.3.4)(react@19.3.0)':
+  '@tanstack/react-query@5.108.9(@types/react@19.3.4)(react@19.3.0)':
     dependencies:
-      '@tanstack/query-core': 5.108.10
+      '@tanstack/query-core': 5.108.9
       react: 19.3.0
     optionalDependencies:
       '@types/react': 19.3.4
@@ -12476,7 +12476,7 @@ snapshots:
 
   human-signals@2.1.0: {}
 
-  i18next@27.2.17(typescript@7.1.2):
+  i18next@27.2.16(typescript@7.1.2):
     optionalDependencies:
       typescript: 7.1.2
 
@@ -14318,10 +14318,10 @@ snapshots:
     dependencies:
       react: 19.3.0
 
-  react-i18next@18.0.5(@types/react@19.3.4)(i18next@27.2.17(typescript@7.1.2))(react@19.3.0)(typescript@7.1.2):
+  react-i18next@18.0.4(@types/react@19.3.4)(i18next@27.2.16(typescript@7.1.2))(react@19.3.0)(typescript@7.1.2):
     dependencies:
       html-parse-stringify: 4.0.1
-      i18next: 27.2.17(typescript@7.1.2)
+      i18next: 27.2.16(typescript@7.1.2)
       react: 19.3.0
     optionalDependencies:
       '@types/react': 19.3.4
@@ -14458,7 +14458,7 @@ snapshots:
       - supports-color
       - utf-8-validate
 
-  react-redux@9.3.3(@types/react@19.3.4)(react@19.3.0)(redux@5.0.1):
+  react-redux@9.3.2(@types/react@19.3.4)(react@19.3.0)(redux@5.0.1):
     dependencies:
       react: 19.3.0
     optionalDependencies:
