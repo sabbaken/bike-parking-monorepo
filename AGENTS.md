@@ -1,23 +1,23 @@
 # AGENTS.md
 
-## Разработка и проверка
+## Development and verification
 
-Мы делаем MVP. Главное — быстро реализовать фичу и отдать её на проверку. Часть фич может не остаться в продукте, поэтому не трать время на полировку.
+We are building an MVP. The priority is to implement a feature quickly and hand it over for review. Some features may not stay in the product, so don't spend time on polish.
 
-- Ручное QA делает пользователь в эмуляторе или на реальном устройстве. Не проверяй UI сам: не запускай симуляторы и эмуляторы, не прокликивай экраны, не делай скриншоты и не пиши для этого одноразовые скрипты и мок-серверы, если об этом прямо не попросили.
-- После изменений запускай `pnpm typecheck` и `pnpm lint`.
-- Если нужна автоматическая проверка UI, пиши повторяемый e2e-тест в репозитории, а не проверяй руками. Делай это только для устоявшихся ключевых сценариев или по просьбе пользователя, не для каждой новой фичи.
-- Делай ровно то, что попросили. Не добавляй сам полировку, редкие состояния и рефакторинг, лучше предложи их одной строкой в отчёте.
-- С авторизацией, правами доступа, удалением данных и миграциями БД будь внимателен: перечитай код и отдельно укажи риски.
-- В конце кратко напиши, что сделано и что проверить руками (3–5 пунктов). Не утверждай, что UI работает, если он не проверен.
-- Баги исправляй по фидбэку пользователя.
-- Передавай эти правила субагентам в их задачах.
-- Используй общие для всех проектов симуляторы iOS: `iPhone 18 Pro` для разработки и скриншотов, `iPad Pro 13-inch (M5)` и `iPhone Duo` только для скриншотов. Не создавай, не клонируй и не переименовывай симуляторы: на диске мало места.
+- The user does manual QA in an emulator or on a real device. Don't check the UI yourself: don't launch simulators or emulators, click through screens, take screenshots, or write one-off scripts and mock servers for this purpose unless explicitly asked.
+- After making changes, run `pnpm typecheck` and `pnpm lint`.
+- If the UI needs an automated check, write a repeatable e2e test in the repository instead of checking by hand. Do this only for established key scenarios or at the user's request, not for every new feature.
+- Do exactly what was asked. Don't add polish, rare states or refactoring on your own; suggest them in one line in the report instead.
+- Be careful with authentication, access rights, data deletion and database migrations: reread the code and call out the risks separately.
+- At the end, briefly state what was done and what to check by hand (3–5 items). Don't claim that the UI works if it hasn't been checked.
+- Fix bugs based on the user's feedback.
+- Pass these rules on to subagents in their tasks.
+- Use the iOS simulators shared by all projects: `iPhone 18 Pro` for development and screenshots, `iPad Pro 13-inch (M5)` and `iPhone Duo` for screenshots only. Don't create, clone or rename simulators: disk space is limited.
 
-## Стиль интерфейса
+## Interface style
 
-- На iOS используй актуальные системные компоненты в стиле Liquid Glass (iOS 26+). Не делай самодельные шапки, текстовые кнопки «Отмена» / «Готово» и другие элементы в стиле старых версий iOS.
-- Экраны и модальные окна с действиями в шапке: на iOS системная шапка с круглыми кнопками через `ScreenHeader` (`apps/mobile/src/features/submissions/screen-header.tsx`) и `...nativeHeader` в `src/app/_layout.tsx`. Крестик закрывает, акцентная кнопка с иконкой подтверждает.
-- Модальное окно делай маршрутом expo-router, а не через `Modal` из React Native: в нём нет системной шапки.
-- Для отдельных плавающих кнопок на iOS используй `GlassView` из `expo-glass-effect` с запасным фоном для версий без Liquid Glass.
-- Каждый экран должен работать в светлой и тёмной теме. Цвета бери из `usePalette()`.
+- On iOS, use current system components in the Liquid Glass style (iOS 26+). Don't build custom headers, "Cancel" / "Done" text buttons or other elements in the style of older iOS versions.
+- Screens and modals with header actions: on iOS, use the system header with round buttons via `ScreenHeader` (`apps/mobile/src/features/submissions/screen-header.tsx`) and `...nativeHeader` in `src/app/_layout.tsx`. The cross closes the screen, the accent button with an icon confirms.
+- Make a modal an expo-router route rather than using `Modal` from React Native, which has no system header.
+- For standalone floating buttons on iOS, use `GlassView` from `expo-glass-effect` with a fallback background for versions without Liquid Glass.
+- Every screen must work in both light and dark themes. Take colors from `usePalette()`.

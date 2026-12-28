@@ -1,18 +1,18 @@
-# Релиз и деплой
+# Releases and deployment
 
-## Релиз API
+## API release
 
-Чтобы выпустить релиз, поднимите `version` в `apps/api/package.json` и отправьте изменения в `master`. После проверок CI соберёт образ `ghcr.io/<владелец>/<репозиторий>-api` с тегами версии и `latest` и создаст GitHub Release `api-v<версия>`. Если релиз этой версии уже есть, сборка пропускается.
+To publish a release, bump `version` in `apps/api/package.json` and push the change to `master`. Once the checks pass, CI builds the `ghcr.io/<owner>/<repository>-api` image with the version and `latest` tags and creates a GitHub Release named `api-v<version>`. If a release for that version already exists, the build is skipped.
 
-## Деплой API на VPS с Cloudflare R2
+## Deploying the API to a VPS with Cloudflare R2
 
-Terraform в `infra/cloudflare` создаёт три бакета Standard: `bike-parking-private` для фото на модерации, `bike-parking-public` для одобренных фото и `bike-parking-backups` для копий базы. Подписка R2 должна быть активна. Передайте Terraform токен Cloudflare с правом `Workers R2 Storage Write` для нужного аккаунта через переменную окружения `CLOUDFLARE_API_TOKEN`. Если бакеты уже созданы, пропустите запуск Terraform. Для нового аккаунта создайте `infra/cloudflare/terraform.tfvars`:
+Terraform in `infra/cloudflare` creates three Standard buckets: `bike-parking-private` for photos in moderation, `bike-parking-public` for approved photos and `bike-parking-backups` for database backups. The R2 subscription must be active. Pass Terraform a Cloudflare token with the `Workers R2 Storage Write` permission for the target account in the `CLOUDFLARE_API_TOKEN` environment variable. If the buckets already exist, skip the Terraform run. For a new account, create `infra/cloudflare/terraform.tfvars`:
 
 ```hcl
 cloudflare_account_id = "<ACCOUNT_ID>"
 ```
 
-Домен для бакета и адрес `r2.dev` не нужны: `public_media_domain` не задавайте.
+You don't need a bucket domain or an `r2.dev` address: leave `public_media_domain` unset.
 
 ```sh
 terraform -chdir=infra/cloudflare init
@@ -20,9 +20,9 @@ terraform -chdir=infra/cloudflare plan -out=release.tfplan
 terraform -chdir=infra/cloudflare apply release.tfplan
 ```
 
-Храните локальный state в надёжном месте и сохраните его для следующих запусков. Проверьте, что план содержит только ожидаемые изменения. Для API выпустите отдельный R2 API token с правами Object Read & Write только для двух бакетов с фото, а для копий базы ещё один, только для `bike-parking-backups`. Возьмите Access Key ID и Secret Access Key из Cloudflare, а S3 endpoint из output `s3_endpoint`. API подписывает ссылки этим же ключом, поэтому после его отзыва выданные ссылки перестанут работать.
+Store the local state somewhere safe and keep it for future runs. Check that the plan contains only the expected changes. Issue a separate R2 API token for the API with Object Read & Write permissions for the two photo buckets only, and another one for database backups, for `bike-parking-backups` only. Take the Access Key ID and Secret Access Key from Cloudflare, and the S3 endpoint from the `s3_endpoint` output. The API signs links with this same key, so links already issued stop working once it is revoked.
 
-Создайте на VPS файл с правами `0600` вне репозитория, например `/etc/bike-parking/production.env`, и заполните его:
+On the VPS, create a file with `0600` permissions outside the repository, for example `/etc/bike-parking/production.env`, and fill it in:
 
 ```dotenv
 POSTGRES_PASSWORD=
@@ -36,11 +36,11 @@ BACKUP_S3_SECRET_ACCESS_KEY=
 BACKUP_PASSPHRASE=
 ```
 
-Сгенерируйте отдельно пароль PostgreSQL и секрет Better Auth командой `openssl rand -hex 32` для каждого. Hex-пароль можно подставить в URL базы без экранирования. Если включён вход через Google или Apple, добавьте соответствующие переменные из `.env.example`.
+Generate the PostgreSQL password and the Better Auth secret separately, running `openssl rand -hex 32` for each. A hex password can be used in the database URL without escaping. If Google or Apple sign-in is enabled, add the corresponding variables from `.env.example`.
 
-Compose берёт образ API из GHCR. По умолчанию это тег `latest`, конкретную версию задаёт `API_VERSION`. Исходники на сервере не нужны, достаточно файла `infra/compose.production.yaml`.
+Compose pulls the API image from GHCR. It uses the `latest` tag by default; set `API_VERSION` to choose a specific version. The server doesn't need the source code, only the `infra/compose.production.yaml` file.
 
-Из корня репозитория на VPS:
+From the repository root on the VPS:
 
 ```sh
 docker compose --env-file /etc/bike-parking/production.env -f infra/compose.production.yaml pull
@@ -48,13 +48,13 @@ docker compose --env-file /etc/bike-parking/production.env -f infra/compose.prod
 curl -fsS http://127.0.0.1:3000/health
 ```
 
-API подключается к внешней Docker-сети Caddy `proxy`, другое имя задаёт `CADDY_NETWORK`. Настройте в Caddy проксирование домена из `BETTER_AUTH_URL` на `bike-parking-api:3000`. На самом VPS API доступен по `127.0.0.1:3000`. Если порт занят, задайте `API_PORT`. PostgreSQL доступен внутри сети Compose, а данные находятся в именованном томе. API запускает миграции при старте. Перед обновлением с миграциями сделайте резервную копию базы. Этот Compose по умолчанию создаёт отдельную базу, поэтому перенос существующих данных выполняется отдельно. Для импорта парковок используйте профиль `--profile sync`.
+The API connects to Caddy's external Docker network, `proxy`; set `CADDY_NETWORK` to use a different name. Configure Caddy to proxy the domain from `BETTER_AUTH_URL` to `bike-parking-api:3000`. On the VPS itself, the API is available at `127.0.0.1:3000`. If the port is taken, set `API_PORT`. PostgreSQL is available inside the Compose network, and its data is stored in a named volume. The API runs migrations on startup. Back up the database before an update that includes migrations. By default, this Compose file creates a separate database, so existing data has to be migrated separately. To import parking spots, use the `--profile sync` profile.
 
-### Резервные копии
+### Backups
 
-Контейнер `postgres-backup` каждый день загружает зашифрованную копию базы в `bike-parking-backups` и удаляет копии старше 30 дней. Расписание и срок задают `BACKUP_SCHEDULE` и `BACKUP_KEEP_DAYS`. Храните `BACKUP_PASSPHRASE` и вне сервера: без него копию не восстановить. Фото в копию не входят. Команды ниже запускайте с теми же `--env-file` и `-f`.
+The `postgres-backup` container uploads an encrypted database backup to `bike-parking-backups` every day and deletes backups older than 30 days. The schedule and retention period are set by `BACKUP_SCHEDULE` and `BACKUP_KEEP_DAYS`. Keep a copy of `BACKUP_PASSPHRASE` outside the server too: a backup can't be restored without it. Photos are not included in the backup. Run the commands below with the same `--env-file` and `-f` options.
 
 ```sh
-docker compose exec postgres-backup sh backup.sh   # создать копию сейчас
-docker compose exec postgres-backup sh restore.sh  # заменить данные базы последней копией
+docker compose exec postgres-backup sh backup.sh   # create a backup now
+docker compose exec postgres-backup sh restore.sh  # replace the database contents with the latest backup
 ```

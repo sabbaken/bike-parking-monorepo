@@ -36,7 +36,7 @@ Before pushing, run `pnpm check` for type checks, linting and tests.
 
 ## Documentation
 
-The detailed guides are in Russian:
+Detailed guides:
 
 - [Development](docs/development.md): app setup, website, translations, sign-in, submissions and moderation
 - [Parking import](docs/parking-import.md): loading data from OpenStreetMap

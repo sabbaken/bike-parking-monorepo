@@ -1,8 +1,8 @@
-# Разработка
+# Development
 
-## Локальный запуск
+## Running locally
 
-Нужны последние стабильные версии Node.js 26 и pnpm 12, а также Docker с Compose. Чтобы обновить локальные инструменты через nvm и npm, выполните `nvm install` и затем `npm install --global pnpm@latest-12`. Настройки API можно переопределить в корневом `.env` на основе `.env.example`. Для сборки приложения также нужны Xcode или Android SDK и JDK.
+You need the latest stable versions of Node.js 26 and pnpm 12, plus Docker with Compose. To update your local tools with nvm and npm, run `nvm install` and then `npm install --global pnpm@latest-12`. You can override the API settings in a root `.env` file based on `.env.example`. To build the app, you also need Xcode or the Android SDK and a JDK.
 
 ```sh
 pnpm install --frozen-lockfile
@@ -11,70 +11,70 @@ pnpm migration:run
 pnpm dev
 ```
 
-`pnpm dev` запускает API, Metro и сайт одновременно в TUI Turborepo; остановить все процессы можно через Ctrl+C. Для первого запуска на устройстве или эмуляторе отдельно создайте development build командами ниже. Инфраструктуру и миграции эта команда не запускает.
+`pnpm dev` runs the API, Metro and the website together in the Turborepo TUI; press Ctrl+C to stop all processes. Before the first run on a device or emulator, create a development build separately with the commands below. This command doesn't start the infrastructure or run migrations.
 
-`pnpm stack:up` запускает также API в Docker и применяет миграции при старте контейнера. Если порт `3000` занят, передайте `API_PORT=3319 pnpm stack:up` и укажите соответствующий `EXPO_PUBLIC_API_URL` в приложении. `pnpm infra:down` останавливает сервисы. PostGIS доступен на `127.0.0.1:5432`, API на порту `3000`, локальное S3 на `127.0.0.1:4566`. LocalStack заново создаёт бакеты при создании контейнера. Данные PostgreSQL сохраняются в Docker volume.
+`pnpm stack:up` also runs the API in Docker and applies migrations when the container starts. If port `3000` is taken, run `API_PORT=3319 pnpm stack:up` and set the matching `EXPO_PUBLIC_API_URL` in the app. `pnpm infra:down` stops the services. PostGIS is available at `127.0.0.1:5432`, the API on port `3000` and local S3 at `127.0.0.1:4566`. LocalStack recreates the buckets whenever its container is created. PostgreSQL data is kept in a Docker volume.
 
-### Приложение
+### App
 
-Скопируйте `apps/mobile/.env.example` в `apps/mobile/.env`. Для Android укажите ключ Maps SDK for Android, привязанный к пакету `com.bikeparking.app` и SHA-1 подписи debug-сборки. По умолчанию клиент ищет API по LAN-адресу Metro. Укажите `EXPO_PUBLIC_API_URL`, если API доступен по другому адресу. Физическое устройство должно иметь доступ к этому адресу.
+Copy `apps/mobile/.env.example` to `apps/mobile/.env`. For Android, provide a Maps SDK for Android key restricted to the `com.bikeparking.app` package and the SHA-1 of the debug build signature. By default, the client looks for the API at Metro's LAN address. Set `EXPO_PUBLIC_API_URL` if the API is available at a different address. A physical device must be able to reach that address.
 
 ```sh
 pnpm ios      # iOS development build
 pnpm android  # Android development build
-pnpm mobile   # Metro для установленной development build
+pnpm mobile   # Metro for an installed development build
 ```
 
-Приложение открывает публичную нативную карту и карточки парковок. Авторизованные участники могут отправить место со снимками и видеть результаты проверки в «Моих местах». Приложение перепроверяет разрешения геолокации и камеры после возврата из системных настроек.
+The app opens a public native map and parking spot cards. Signed-in members can submit a spot with photos and see the review results in "My spots". The app rechecks location and camera permissions after returning from the system settings.
 
-### Скриншоты для магазинов
+### Store screenshots
 
-`pnpm screenshots` снимает приложение на симуляторах, `pnpm screenshots:store` собирает из снимков картинки для App Store и Google Play. Подробности в [packages/screenshots](../packages/screenshots/README.md).
+`pnpm screenshots` captures the app on simulators, and `pnpm screenshots:store` turns the captures into images for the App Store and Google Play. See [packages/screenshots](../packages/screenshots/README.md) for details.
 
-### Сайт
+### Website
 
-`pnpm web` запускает только лендинг на порту `3001`. Страницы: `/`, `/contacts`, `/privacy`, `/terms`. Тексты лежат в `packages/i18n/src/locales/ru-web.ts` и `en-web.ts`. Язык берётся из выбора в меню, затем из настроек браузера, иначе английский. Чтобы добавить язык, создайте рядом `<код>-web.ts` с типом `WebTranslation` и внесите его в список в `packages/i18n/src/web.ts`: он появится в меню выбора языка. Политика приватности и условия — Markdown-файлы на английском в `apps/web/content`, они не переводятся. Почта поддержки задана в `app/(site)/contacts/page.tsx`, ссылки на магазины в `app/(site)/page.tsx`.
+`pnpm web` runs only the landing page, on port `3001`. Pages: `/`, `/contacts`, `/privacy`, `/terms`. The texts are in `packages/i18n/src/locales/ru-web.ts` and `en-web.ts`. The language is taken from the menu selection, then from the browser settings, and otherwise defaults to English. To add a language, create `<code>-web.ts` next to them with the `WebTranslation` type and add it to the list in `packages/i18n/src/web.ts`: it will appear in the language menu. The privacy policy and terms are English Markdown files in `apps/web/content` and are not translated. The support email is set in `app/(site)/contacts/page.tsx`, and the store links in `app/(site)/page.tsx`.
 
-Скриншоты пока заменены заглушками. Чтобы поставить настоящие, замените файлы в `apps/web/public/screenshots`, сохранив имена и размер 1206×2622.
+The screenshots are placeholders for now. To use real ones, replace the files in `apps/web/public/screenshots`, keeping the names and the 1206×2622 size.
 
-### Локализация
+### Localization
 
-Строки всех клиентов лежат в `packages/i18n` (i18next). Чтобы добавить язык, скопируйте `src/locales/ru.ts`, переведите значения, задайте тип `Translation` вместо `as const` и добавьте язык в `languages` и `resources` в `src/index.ts`. В настройках приложения он появится сам, а о пропущенных ключах сообщит `pnpm typecheck`. По умолчанию приложение следует языку системы, а если перевода на него нет, показывает английский. Тексты системных запросов разрешений iOS лежат отдельно в `apps/mobile/locales` и подключены в `locales` в `apps/mobile/app.json`; после их изменения нужен `expo prebuild` и новая сборка.
+Strings for all clients are in `packages/i18n` (i18next). To add a language, copy `src/locales/ru.ts`, translate the values, use the `Translation` type instead of `as const`, and add the language to `languages` and `resources` in `src/index.ts`. It will appear in the app settings automatically, and `pnpm typecheck` will report any missing keys. By default, the app follows the system language and falls back to English if there is no translation for it. The texts of iOS system permission prompts are stored separately in `apps/mobile/locales` and referenced under `locales` in `apps/mobile/app.json`; after changing them, you need to run `expo prebuild` and make a new build.
 
-## Проверки
+## Checks
 
 ```sh
 pnpm check
 pnpm --filter @bike-parking/api test:e2e --runInBand
 ```
 
-## Вход через Google и Apple
+## Google and Apple sign-in
 
-API использует Better Auth с интеграцией NestJS. Мобильное приложение хранит cookie сессии в Expo SecureStore. Google и Apple открываются в системном браузере на обеих платформах. Отключено автоматическое связывание аккаунтов по email.
+The API uses Better Auth with the NestJS integration. The mobile app stores the session cookie in Expo SecureStore. Google and Apple open in the system browser on both platforms. Automatic account linking by email is disabled.
 
-1. Задайте `BETTER_AUTH_URL` и `BETTER_AUTH_SECRET` в корневом `.env`. Для OAuth нужен публичный HTTPS-адрес API, в том числе при тестировании. Создайте секрет командой `openssl rand -base64 32`. Без настроек провайдеров доступна гостевая карта.
-2. Создайте OAuth-клиент Google типа Web application и зарегистрируйте redirect URI `$BETTER_AUTH_URL/api/auth/callback/google`. Заполните `GOOGLE_OAUTH_CLIENT_ID` и `GOOGLE_OAUTH_CLIENT_SECRET`.
-3. Для Apple зарегистрируйте Services ID, связанный с App ID `com.bikeparking.app`. Зарегистрируйте домен и return URL `$BETTER_AUTH_URL/api/auth/callback/apple`. Заполните `APPLE_OAUTH_CLIENT_ID` значением Services ID, а `APPLE_OAUTH_CLIENT_SECRET` JWT клиента. Заменяйте JWT до окончания срока действия.
-4. Укажите тот же адрес в `EXPO_PUBLIC_API_URL`. Для сборки задайте `EXPO_PUBLIC_TERMS_URL` и `EXPO_PUBLIC_PRIVACY_URL` со ссылками на опубликованные документы.
+1. Set `BETTER_AUTH_URL` and `BETTER_AUTH_SECRET` in the root `.env`. OAuth requires a public HTTPS address for the API, including during testing. Create the secret with `openssl rand -base64 32`. Without provider settings, the guest map is available.
+2. Create a Google OAuth client of type Web application and register the redirect URI `$BETTER_AUTH_URL/api/auth/callback/google`. Fill in `GOOGLE_OAUTH_CLIENT_ID` and `GOOGLE_OAUTH_CLIENT_SECRET`.
+3. For Apple, register a Services ID linked to the `com.bikeparking.app` App ID. Register the domain and the return URL `$BETTER_AUTH_URL/api/auth/callback/apple`. Set `APPLE_OAUTH_CLIENT_ID` to the Services ID and `APPLE_OAUTH_CLIENT_SECRET` to the client JWT. Replace the JWT before it expires.
+4. Set `EXPO_PUBLIC_API_URL` to the same address. For a build, set `EXPO_PUBLIC_TERMS_URL` and `EXPO_PUBLIC_PRIVACY_URL` to the links to the published documents.
 
-Роль модератора задаётся на сервере в поле `role` таблицы `"user"`. В обычной регистрации Better Auth выдаёт роль `member`.
+The moderator role is set on the server in the `role` field of the `"user"` table. On regular sign-up, Better Auth assigns the `member` role.
 
-Для пилота после MVP выбран [Geoapify Reverse Geocoding](https://www.geoapify.com/get-started-with-maps-api/). Бесплатный тариф предусматривает 3000 кредитов в день и атрибуцию. Для городов предусмотрите собственный устойчивый ID и соответствие идентификатору провайдера.
+[Geoapify Reverse Geocoding](https://www.geoapify.com/get-started-with-maps-api/) has been chosen for the post-MVP pilot. The free plan includes 3,000 credits per day and requires attribution. For cities, plan for your own stable ID and a mapping to the provider's identifier.
 
-## Отправка парковки
+## Submitting a parking spot
 
-После входа выберите «Добавить парковку», уточните положение маркера и сделайте от одного до трёх снимков. Для отправки нужно измерение не старше 60 секунд. Если его точность хуже 50 м, приложение попросит поставить маркер вручную. При повторной отправке черновик использует прежний ключ идемпотентности.
+After signing in, choose "Add parking spot", adjust the marker position and take one to three photos. Submission requires a location reading no older than 60 seconds. If its accuracy is worse than 50 m, the app asks you to place the marker manually. When a submission is retried, the draft uses the same idempotency key.
 
-Сервер принимает JPEG и PNG до 12 МиБ, перекодирует их без метаданных и записывает снимки и превью в приватный бакет. Новые места и фото получают статус «На проверке». Для R2 задайте endpoint аккаунта и доступ к бакетам через переменные `S3_*` из `.env.example`.
+The server accepts JPEG and PNG files up to 12 MiB, re-encodes them without metadata and writes the photos and previews to the private bucket. New spots and photos get the "In review" status. For R2, set the account endpoint and bucket access with the `S3_*` variables from `.env.example`.
 
-## Модерация
+## Moderation
 
-Войдите через Google или Apple и назначьте своему аккаунту роль `admin` в таблице `"user"` по его ID. После повторного входа откройте «Настройки» → «Модерация». Очередь разделена на парковки и фото. Решение применяется сразу и сохраняется в журнале. В режиме «Все заявки» доступны опубликованные парковки и одобренные фото для архивирования и снятия.
+Sign in with Google or Apple and assign the `admin` role to your account in the `"user"` table by its ID. After signing in again, open "Settings" → "Moderation". The queue is split into parking spots and photos. A decision takes effect immediately and is saved in the log. In the "All submissions" mode, you can archive published parking spots and take down approved photos.
 
-Парковка и фото проходят проверку отдельно. Обработчик фоновых задач копирует снимок в публичный бакет после одобрения фото и публикации места. При снятии он удаляет обе версии из публичного бакета. В приватном бакете отклонённые материалы хранятся 30 дней.
+Parking spots and photos are reviewed separately. The background job handler copies a photo to the public bucket once the photo is approved and the spot is published. When a photo is taken down, the handler deletes both versions from the public bucket. Rejected materials are kept in the private bucket for 30 days.
 
-Приложение загружает одобренные фото напрямую из хранилища. API подписывает ссылки на объекты `bike-parking-public` при каждом запросе парковки, ссылка действует один час. Оба бакета R2 могут оставаться закрытыми. Подписанную ссылку может открыть любой, у кого она есть, пока не истечёт срок или объект не удалён. Фото на модерации API отдаёт сам и только модераторам.
+The app loads approved photos directly from storage. The API signs links to objects in `bike-parking-public` on every parking spot request, and each link is valid for one hour. Both R2 buckets can stay private. Anyone who has a signed link can open it until it expires or the object is deleted. Photos in moderation are served by the API itself, and only to moderators.
 
-Если задан `S3_PUBLIC_BASE_URL`, API вместо подписанных возвращает постоянные ссылки на этот адрес. Он нужен для локальной разработки, когда устройству недоступен `S3_ENDPOINT`. Если по этому адресу бакет открыт через Cloudflare CDN, задайте `CLOUDFLARE_ZONE_ID` и `CLOUDFLARE_CACHE_PURGE_TOKEN` с правом [Cache Purge](https://developers.cloudflare.com/api/cache/methods/purge/). Задача повторит очистку после сбоя.
+If `S3_PUBLIC_BASE_URL` is set, the API returns permanent links to that address instead of signed ones. This is needed for local development when the device can't reach `S3_ENDPOINT`. If the bucket is exposed at that address through the Cloudflare CDN, set `CLOUDFLARE_ZONE_ID` and `CLOUDFLARE_CACHE_PURGE_TOKEN` with the [Cache Purge](https://developers.cloudflare.com/api/cache/methods/purge/) permission. The job retries the purge after a failure.
 
-Compose настраивает публичное чтение только для обработанных вариантов в корзине LocalStack. Если приложение запущено на физическом устройстве, предложите ему доступный адрес S3 в `S3_PUBLIC_BASE_URL`. Для этого порту LocalStack нужно быть доступным с устройства или через туннель. Для Android-эмулятора можно пробросить локальный порт командой `adb reverse tcp:4566 tcp:4566`.
+Compose configures public read access only for the processed variants in the LocalStack bucket. If the app runs on a physical device, give it a reachable S3 address in `S3_PUBLIC_BASE_URL`. For this, the LocalStack port must be reachable from the device directly or through a tunnel. For the Android emulator, you can forward the local port with `adb reverse tcp:4566 tcp:4566`.

@@ -1,23 +1,23 @@
-# Импорт парковок
+# Parking import
 
-## Импорт парковок из открытых данных
+## Importing parking spots from open data
 
-Парковки загружаются из OpenStreetMap: сервис скачивает файл страны с [Geofabrik](https://download.geofabrik.de), оставляет велопарковки и удаляет файл. Страны обрабатываются по очереди, на диске нужно место под самый большой файл (Польша около 2 ГБ). Список стран задан в `apps/api/src/parking-sync/osm-provider.ts`.
+Parking spots are loaded from OpenStreetMap: the service downloads a country file from [Geofabrik](https://download.geofabrik.de), keeps the bike parking spots and deletes the file. Countries are processed one at a time, so you need enough disk space for the largest file (Poland is about 2 GB). The list of countries is defined in `apps/api/src/parking-sync/osm-provider.ts`.
 
 ```sh
-pnpm parking:sync PL --dry-run  # показать изменения, ничего не сохраняя
-pnpm parking:sync PL            # загрузить сейчас
-docker compose -f infra/compose.yaml --profile sync up -d --build parking-sync  # обновлять раз в месяц
+pnpm parking:sync PL --dry-run  # show changes without saving anything
+pnpm parking:sync PL            # import now
+docker compose -f infra/compose.yaml --profile sync up -d --build parking-sync  # update once a month
 ```
 
-Перед запуском примените миграции. Сервис раз в час проверяет, каким странам пора обновиться, и повторяет неудачную загрузку через сутки. История запусков хранится в `parking_sync_runs`.
+Apply the migrations before running it. Once an hour, the service checks which countries are due for an update, and it retries a failed import after a day. The run history is stored in `parking_sync_runs`.
 
-- Точка в пределах 10 м от существующей парковки привязывается к ней, остальные публикуются сразу.
-- Исправленные модератором координаты и архив не меняются.
-- Исчезнувшая из источника парковка архивируется, если у неё нет фото, автора и другого источника. При возвращении она публикуется снова.
-- Если пропало больше 10% парковок страны, запуск отменяется. Проверьте источник и подтвердите изменения флагом `--allow-mass-removal`.
-- Страна, убранная из списка, остаётся на карте, но не обновляется.
+- A point within 10 m of an existing parking spot is linked to it; the rest are published immediately.
+- Coordinates corrected by a moderator and archived status are not changed.
+- A parking spot that disappears from the source is archived if it has no photos, author or other source. If it comes back, it is published again.
+- If more than 10% of a country's parking spots are missing, the run is cancelled. Check the source and confirm the changes with the `--allow-mass-removal` flag.
+- A country removed from the list stays on the map but is no longer updated.
 
-Новый источник реализует `ParkingProvider` и добавляется в список в `apps/api/src/parking-sync/main.ts`. Данные OpenStreetMap распространяются по лицензии [ODbL](https://www.openstreetmap.org/copyright), источник указан в карточке парковки, ссылка на лицензию — в приложении в «Настройки → Лицензии» и в условиях использования на сайте.
+A new source implements `ParkingProvider` and is added to the list in `apps/api/src/parking-sync/main.ts`. OpenStreetMap data is distributed under the [ODbL](https://www.openstreetmap.org/copyright) license. The source is shown on the parking spot card, and the license link is in the app under "Settings → Licenses" and in the terms of use on the website.
 
-Проверка правил на пустой базе: `TEST_DATABASE_URL=postgres://… pnpm --filter @bike-parking/api test:e2e`.
+To check the rules against an empty database: `TEST_DATABASE_URL=postgres://… pnpm --filter @bike-parking/api test:e2e`.
