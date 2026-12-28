@@ -6,6 +6,7 @@ import { parseArgs } from 'node:util';
 import { Logger } from '@nestjs/common';
 import db from '../database/data-source';
 import { osmProvider } from './osm-provider';
+import { step } from './progress';
 import type { ParkingProvider } from './provider';
 import { syncRegion, type SyncOptions } from './sync-region';
 
@@ -26,9 +27,15 @@ async function run(
   const { source } = provider;
   const name = `${source} ${region}`;
   logger.log(`${name}: loading`);
+  const log = (message: string) => logger.log(`${name}: ${message}`);
+  const sync = async () => {
+    const parkings = await provider.load(region, log);
+    return step(log, 'updating the database', () =>
+      syncRegion(db, source, region, parkings, options),
+    );
+  };
   if (options.dryRun) {
-    const parkings = await provider.load(region);
-    const result = await syncRegion(db, source, region, parkings, options);
+    const result = await sync();
     logger.log(`${name}: dry run, nothing is saved. ${JSON.stringify(result)}`);
     return true;
   }
@@ -37,8 +44,7 @@ async function run(
     [source, region],
   );
   try {
-    const parkings = await provider.load(region);
-    const result = await syncRegion(db, source, region, parkings, options);
+    const result = await sync();
     await db.query(
       "UPDATE parking_sync_runs SET status = 'succeeded', finished_at = now(), result = $2 WHERE id = $1",
       [id, result],

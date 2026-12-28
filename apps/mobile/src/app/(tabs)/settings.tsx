@@ -165,13 +165,12 @@ export default function SettingsScreen() {
             onPress={() => void clearCache()}
           />
         </ListGroup>
-        {legalLinks.length > 0 && (
-          <ListGroup title={t('settings.documents')}>
-            {legalLinks.map(({ id, url }) => (
-              <ListRow key={id} role="link" label={t(`legal.${id}`)} chevron onPress={() => void Linking.openURL(url)} />
-            ))}
-          </ListGroup>
-        )}
+        <ListGroup title={t('settings.documents')}>
+          {legalLinks.map(({ id, url }) => (
+            <ListRow key={id} role="link" label={t(`legal.${id}`)} chevron onPress={() => void Linking.openURL(url)} />
+          ))}
+          <ListRow label={t('licenses.title')} chevron onPress={() => router.push('/licenses')} />
+        </ListGroup>
         {user && (
           <ListGroup>
             <ListRow label={t('settings.signOut')} disabled={!!pending} busy={pending === 'logout'} onPress={() => void logout()} />

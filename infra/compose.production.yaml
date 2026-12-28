@@ -37,6 +37,11 @@ services:
       S3_PUBLIC_BUCKET: ${S3_PUBLIC_BUCKET:-bike-parking-public}
     ports:
       - '127.0.0.1:${API_PORT:-3000}:3000'
+    networks:
+      default:
+      caddy:
+        aliases:
+          - bike-parking-api
     depends_on:
       db:
         condition: service_healthy
@@ -51,6 +56,9 @@ services:
     profiles: ['sync']
     image: ghcr.io/sabbaken/bike-parking-monorepo-api:${API_VERSION:-latest}
     command: ['node', 'dist/parking-sync/main.js', '--watch']
+    # Shows the downloaded file on the host. Create the directory first: the container writes as UID 1000.
+    volumes:
+      - ./sync-tmp:/tmp
     init: true
     restart: unless-stopped
     environment:
@@ -61,3 +69,8 @@ services:
 
 volumes:
   db:
+
+networks:
+  caddy:
+    external: true
+    name: ${CADDY_NETWORK:-proxy}

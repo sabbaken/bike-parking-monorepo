@@ -68,6 +68,7 @@ function Navigator() {
         }} />
         <Stack.Screen name="moderation/[id]" options={{ title: t('parking.title'), headerBackButtonDisplayMode: 'minimal' }} />
         <Stack.Screen name="moderation/user/[id]" options={{ title: t('author.profile'), headerBackButtonDisplayMode: 'minimal' }} />
+        <Stack.Screen name="licenses" options={{ title: t('licenses.title'), headerBackButtonDisplayMode: 'minimal' }} />
         {['moderation/decision', 'moderation/photo'].map((name) => (
           <Stack.Screen key={name} name={name} options={{
             presentation: 'fullScreenModal',

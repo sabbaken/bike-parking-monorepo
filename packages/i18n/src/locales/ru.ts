@@ -54,7 +54,6 @@ export const ru = {
     centered: 'Показана ваша позиция',
     zoomIn: 'Приблизьте карту, чтобы увидеть парковки',
     updateFailed: 'Не удалось обновить карту. Повторить',
-    attribution: 'Данные парковок: OpenStreetMap',
     addParking: 'Добавить парковку',
     cluster: 'Парковок: {{total}}',
     shortSpot: '№{{number}}',
@@ -208,6 +207,12 @@ export const ru = {
     confirmAccountTitle: 'Подтвердите аккаунт',
     confirmAccountBody: 'Войдите снова перед удалением аккаунта.',
     signInAgain: 'Войти снова',
+  },
+  licenses: {
+    title: 'Лицензии',
+    mapData: 'Данные карты',
+    osm: 'Часть парковок взята из OpenStreetMap. Это данные © участников OpenStreetMap, они доступны по лицензии ODbL.',
+    libraries: 'Библиотеки',
   },
   moderation: {
     adminOnly: 'Нужен доступ администратора.',
