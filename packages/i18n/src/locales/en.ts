@@ -56,7 +56,6 @@ export const en: Translation = {
     centered: 'Showing your location',
     zoomIn: 'Zoom in to see parking spots',
     updateFailed: 'Couldn’t update the map. Try again',
-    attribution: 'Parking data: OpenStreetMap',
     addParking: 'Add parking spot',
     cluster: 'Parking spots: {{total}}',
     shortSpot: '#{{number}}',
@@ -210,6 +209,12 @@ export const en: Translation = {
     confirmAccountTitle: 'Confirm your account',
     confirmAccountBody: 'Sign in again before deleting your account.',
     signInAgain: 'Sign in again',
+  },
+  licenses: {
+    title: 'Licenses',
+    mapData: 'Map data',
+    osm: 'Some parking spots come from OpenStreetMap. This data is © OpenStreetMap contributors and is available under the ODbL license.',
+    libraries: 'Libraries',
   },
   moderation: {
     adminOnly: 'Administrator access is required.',
