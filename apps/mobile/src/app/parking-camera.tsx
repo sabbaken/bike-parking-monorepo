@@ -1,6 +1,6 @@
 import { submissionLimits } from '@bike-parking/contracts';
 import { useTranslation } from '@bike-parking/i18n';
-import { addPhotoMutationOptions, ApiError, parkingKeys } from '@bike-parking/queries';
+import { addPhotoMutationOptions, ApiError, moderationKeys, parkingKeys } from '@bike-parking/queries';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { randomUUID } from 'expo-crypto';
@@ -9,16 +9,20 @@ import { Image } from 'expo-image';
 import { router, useIsFocused, useLocalSearchParams, usePreventRemove } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, AppState, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, AppState, Linking, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useDispatch, useSelector } from 'react-redux';
 import { maxFontScale, WelcomeButton, welcomeBackground } from '../features/auth/welcome-layout';
+import { isActiveAdmin } from '../features/moderation/access';
 import { deleteDraftPhoto, photoForm } from '../features/submissions/draft-files';
 import { submissionMessage } from '../features/submissions/submission-labels';
 import { apiUrl } from '../lib/api-url';
-import { sessionHeaders } from '../lib/auth-client';
+import { authClient, sessionHeaders } from '../lib/auth-client';
 import { confirmPhoto, type DraftPhoto } from '../state/parking-draft';
 import { store, type RootState } from '../state/store';
+
+// The server copies an approved photo to the public storage in the background.
+const publicationMs = 5_000;
 
 export default function ParkingCameraScreen() {
   const { t } = useTranslation();
@@ -44,6 +48,10 @@ export default function ParkingCameraScreen() {
   const queryClient = useQueryClient();
   const upload = useMutation(addPhotoMutationOptions(apiUrl, sessionHeaders));
   const [sending, setSending] = useState(false);
+  const session = authClient.useSession();
+  const admin = isActiveAdmin(session.data?.user);
+  const [publishNow, setPublishNow] = useState(true);
+  const publish = admin && publishNow;
   const allowRemoval = usePreventRemove(sending, () => undefined);
 
   useEffect(() => {
@@ -105,11 +113,14 @@ export default function ParkingCameraScreen() {
     uploadLock.current = true;
     setSending(true);
     try {
-      await upload.mutateAsync({ id, key, form: photoForm([pendingPhoto.current]) });
+      await upload.mutateAsync({ id, key, form: photoForm({ publish }, pendingPhoto.current) });
       void queryClient.invalidateQueries({ queryKey: parkingKeys.all });
+      if (admin) void queryClient.invalidateQueries({ queryKey: moderationKeys.all });
+      if (publish) setTimeout(() => void queryClient.invalidateQueries({ queryKey: parkingKeys.all }), publicationMs);
       allowRemoval();
       router.back();
-      Alert.alert(t('camera.sentTitle'), t('camera.sentBody'));
+      if (publish) Alert.alert(t('camera.publishedTitle'), t('camera.publishedBody'));
+      else Alert.alert(t('camera.sentTitle'), t('camera.sentBody'));
     } catch (error) {
       uploadLock.current = false;
       setSending(false);
@@ -169,13 +180,19 @@ export default function ParkingCameraScreen() {
             onMountError={() => Alert.alert(t('camera.openFailed'))} />
         )}
       </View>
+      {spot && photo && admin && (
+        <View style={styles.publish}>
+          <Text maxFontSizeMultiplier={1.4} style={styles.publishLabel}>{t('submission.publishNow')}</Text>
+          <Switch accessibilityLabel={t('submission.publishNow')} disabled={sending} value={publishNow} onValueChange={setPublishNow} />
+        </View>
+      )}
       <View style={[styles.bar, { marginBottom: insets.bottom }]}>
         {sending ? (
           <ActivityIndicator accessibilityLabel={t('camera.sending')} color="#fff" style={styles.preview} />
         ) : photo ? (
           <>
             <BarButton label={t('camera.retake')} onPress={retake} />
-            <BarButton label={spot ? t('camera.sendForReview') : t('camera.usePhoto')} wraps onPress={confirm} />
+            <BarButton label={!spot ? t('camera.usePhoto') : publish ? t('camera.publish') : t('camera.sendForReview')} wraps onPress={confirm} />
           </>
         ) : (
           <>
@@ -213,6 +230,8 @@ const styles = StyleSheet.create({
   message: { color: '#fff', fontSize: 17, lineHeight: 24, textAlign: 'center' },
   preview: { flex: 1 },
   bar: { minHeight: 120, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 16, paddingHorizontal: 32 },
+  publish: { flexDirection: 'row', alignItems: 'center', gap: 16, paddingHorizontal: 32, paddingTop: 16 },
+  publishLabel: { flex: 1, color: '#fff', fontSize: 16 },
   wraps: { flexShrink: 1 },
   barButton: { minHeight: 44, justifyContent: 'center' },
   pressed: { opacity: 0.6 },
