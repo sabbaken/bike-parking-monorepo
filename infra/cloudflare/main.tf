@@ -24,7 +24,7 @@ variable "public_media_domain" {
 }
 
 resource "cloudflare_r2_bucket" "photos" {
-  for_each = toset(["private", "public"])
+  for_each = toset(["private", "public", "backups"])
 
   account_id    = var.cloudflare_account_id
   name          = "bike-parking-${each.key}"

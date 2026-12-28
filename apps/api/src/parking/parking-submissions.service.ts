@@ -158,7 +158,7 @@ export class ParkingSubmissionsService
         'SELECT pg_advisory_xact_lock(hashtextextended($1, 0))',
         [authorId],
       );
-      await this.requireActiveAccount(manager, authorId);
+      const author = await this.requireActiveAccount(manager, authorId);
       const [existing]: UploadAttempt[] = await manager.query(
         `SELECT id, spot_id FROM parking_upload_attempts
          WHERE author_id = $1 AND idempotency_key = $2 AND state IN ('uploading', 'submitted')`,
@@ -171,11 +171,20 @@ export class ParkingSubmissionsService
       const [stats]: { recent: number; daily: number; concurrent: number }[] =
         await manager.query(
           `SELECT count(*) FILTER (WHERE created_at >= now() - interval '1 minute')::int AS recent,
-          count(*)::int AS daily, count(*) FILTER (WHERE state = 'uploading')::int AS concurrent
+          count(*) FILTER (WHERE created_at >= date_trunc('day', now(), 'UTC'))::int AS daily,
+          count(*) FILTER (WHERE state = 'uploading')::int AS concurrent
          FROM parking_upload_attempts WHERE author_id = $1 AND created_at >= now() - interval '1 day'`,
           [authorId],
         );
-      if (stats.recent >= 4 || stats.daily >= 30 || stats.concurrent >= 1) {
+      const dailyLimit =
+        author.role === 'admin'
+          ? submissionLimits.adminDailyUploads
+          : submissionLimits.dailyUploads;
+      if (
+        stats.recent >= 4 ||
+        stats.daily >= dailyLimit ||
+        stats.concurrent >= 1
+      ) {
         throw new HttpException(
           { code: submissionError.rateLimited },
           HttpStatus.TOO_MANY_REQUESTS,
