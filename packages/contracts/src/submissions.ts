@@ -13,6 +13,10 @@ export const submissionLimits = {
   // Photos of all authors on one parking.
   spotPhotos: 3,
   photoBytes: 12 * 1024 * 1024,
+  // Uploads of one author per calendar day in UTC. A new parking with its photos is one upload,
+  // a photo added to an existing parking is one too. Failed attempts count.
+  dailyUploads: 50,
+  adminDailyUploads: 200,
 } as const;
 
 export const positionMeasurementSchema = coordinatesSchema.extend({

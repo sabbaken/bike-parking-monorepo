@@ -124,22 +124,24 @@ export function NativeParkingMap({
   const legacyAppleMap = Platform.OS === 'ios' && Number.parseInt(String(Platform.Version), 10) < 18;
   const apple = useRef<AppleMaps.MapView>(null);
   const google = useRef<GoogleMaps.MapView>(null);
-  const [, setDrawn] = useState('');
+  // What the map draws. It changes only when every new icon is loaded: a marker whose icon has changed
+  // would otherwise be removed for a moment and animated again.
+  const [drawn, setDrawn] = useState<{ markers: { marker: MapMarker; icon: string }[]; pins: MapPin[] }>({ markers: [], pins: [] });
   const crowded = useMemo(() => viewport && Platform.OS === 'ios' ? crowdedMarkers(markers, viewport) : undefined, [markers, viewport]);
   // Next to groups a single parking is small, otherwise it would look bigger than a group of two.
   const grouped = useMemo(() => markers.some((marker) => marker.kind === 'cluster'), [markers]);
-  const icons = useMemo(() => [...new Set([
-    ...markers.map((marker) => markerIconKey(marker, grouped || crowded?.has(marker.id))),
-    ...pins.map((pin) => iconKey(pin.label, pin.color)),
-  ])].sort().join(','), [markers, pins, grouped, crowded]);
   const markerById = useMemo(() => new Map(markers.map((marker) => [marker.id, marker])), [markers]);
 
   useEffect(() => {
-    if (!icons) return;
     let cancelled = false;
-    void Promise.all(icons.split(',').map(loadBitmap)).then(() => { if (!cancelled) setDrawn(icons); });
+    const next = {
+      markers: markers.map((marker) => ({ marker, icon: markerIconKey(marker, grouped || crowded?.has(marker.id)) })),
+      pins,
+    };
+    const icons = new Set([...next.markers.map(({ icon }) => icon), ...pins.map((pin) => iconKey(pin.label, pin.color))]);
+    void Promise.all([...icons].map(loadBitmap)).then(() => { if (!cancelled) setDrawn(next); });
     return () => { cancelled = true; };
-  }, [icons]);
+  }, [markers, pins, grouped, crowded]);
 
   useImperativeHandle(ref, () => ({
     moveTo(coordinates, zoom) {
@@ -187,17 +189,17 @@ export function NativeParkingMap({
           cameraPosition={initial}
           properties={{ isMyLocationEnabled: hasLocation }}
           uiSettings={{ myLocationButtonEnabled: false, togglePitchEnabled: false }}
-          annotations={[...pins.filter((pin) => bitmaps.has(iconKey(pin.label, pin.color))).map((pin) => ({
+          annotations={[...drawn.pins.map((pin) => ({
             id: pin.id,
             coordinates: pin.coordinates,
             icon: bitmaps.get(iconKey(pin.label, pin.color)) ?? undefined,
             backgroundColor: pin.color,
             textColor: '#00000000',
             text: pin.title,
-          })), ...markers.filter((marker) => bitmaps.has(markerIconKey(marker, grouped || crowded?.has(marker.id)))).map((marker) => ({
+          })), ...drawn.markers.map(({ marker, icon }) => ({
             id: marker.id,
             coordinates: marker.coordinates,
-            icon: bitmaps.get(markerIconKey(marker, grouped || crowded?.has(marker.id))) ?? undefined,
+            icon: bitmaps.get(icon) ?? undefined,
             backgroundColor: markerColor(marker),
             textColor: '#00000000',
             // A title would be drawn under the circle. VoiceOver reads this invisible text instead,
@@ -222,19 +224,19 @@ export function NativeParkingMap({
           properties={{ isMyLocationEnabled: hasLocation }}
           uiSettings={{ myLocationButtonEnabled: false, mapToolbarEnabled: false, zoomControlsEnabled: false, tiltGesturesEnabled: false, rotationGesturesEnabled: false }}
           // The icon has to be ready before the marker appears, otherwise the default pin would be animated.
-          markers={[...pins.filter((pin) => bitmaps.has(iconKey(pin.label, pin.color))).map((pin) => ({
+          markers={[...drawn.pins.map((pin) => ({
             id: pin.id,
             coordinates: pin.coordinates,
             title: pin.title,
             showCallout: false,
             icon: bitmaps.get(iconKey(pin.label, pin.color)) ?? undefined,
             anchor: { x: 0.5, y: 0.5 },
-          })), ...markers.filter((marker) => bitmaps.has(markerIconKey(marker))).map((marker) => ({
+          })), ...drawn.markers.map(({ marker, icon }) => ({
             id: marker.id,
             coordinates: marker.coordinates,
             title: marker.kind === 'spot' ? t('parking.numbered', { number: marker.number }) : t('map.cluster', { total: marker.count }),
             showCallout: false,
-            icon: bitmaps.get(markerIconKey(marker)) ?? undefined,
+            icon: bitmaps.get(icon) ?? undefined,
             anchor: { x: 0.5, y: 0.5 },
           }))]}
           onCameraMove={onCameraMove}
