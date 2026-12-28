@@ -6,6 +6,7 @@ import {
   type Coordinates,
   type OwnParking,
   type PhotoAccess,
+  type PhotoPlaceholder,
 } from '@bike-parking/contracts';
 import {
   BadRequestException,
@@ -280,7 +281,9 @@ export class ParkingSubmissionsService
   }
 
   private async storePhotos(attemptId: string, photos: Buffer[]) {
-    const keys: ReturnType<typeof photoKeys>[] = [];
+    const stored: (ReturnType<typeof photoKeys> & {
+      placeholder: PhotoPlaceholder;
+    })[] = [];
     for (const [index, photo] of photos.entries()) {
       const processed = await processPhoto(photo);
       const key = photoKeys(attemptId, index);
@@ -292,9 +295,9 @@ export class ParkingSubmissionsService
           code: submissionError.storageUnavailable,
         });
       }
-      keys.push(key);
+      stored.push({ ...key, placeholder: processed.placeholder });
     }
-    return keys;
+    return stored;
   }
 
   private async lockAttempt(manager: EntityManager, attemptId: string) {
@@ -320,7 +323,10 @@ export class ParkingSubmissionsService
         throw new ConflictException({ code: submissionError.photoLimit });
     };
     await requireAccess();
-    const [{ full, thumbnail }] = await this.storePhotos(attemptId, photos);
+    const [{ full, thumbnail, placeholder }] = await this.storePhotos(
+      attemptId,
+      photos,
+    );
     return this.db.transaction(async (manager) => {
       await this.requireActiveAccount(manager, authorId);
       await this.lockAttempt(manager, attemptId);
@@ -331,8 +337,8 @@ export class ParkingSubmissionsService
       );
       await requireAccess(manager);
       await manager.query(
-        `INSERT INTO parking_photos (spot_id, author_id, private_key, private_thumbnail_key) VALUES ($1,$2,$3,$4)`,
-        [spotId, authorId, full, thumbnail],
+        `INSERT INTO parking_photos (spot_id, author_id, private_key, private_thumbnail_key, placeholder) VALUES ($1,$2,$3,$4,$5)`,
+        [spotId, authorId, full, thumbnail, placeholder],
       );
       await manager.query(
         "UPDATE parking_upload_attempts SET state = 'submitted', spot_id = $2 WHERE id = $1",
@@ -366,7 +372,7 @@ export class ParkingSubmissionsService
         ? 'possible_duplicate'
         : 'new_submission';
 
-    const keys = await this.storePhotos(attemptId, photos);
+    const stored = await this.storePhotos(attemptId, photos);
     return this.db.transaction(async (manager) => {
       const author = await this.requireActiveAccount(manager, authorId);
       if (publish && author.role !== 'admin')
@@ -385,10 +391,10 @@ export class ParkingSubmissionsService
           position.accuracy,
         ],
       );
-      for (const { full, thumbnail } of keys) {
+      for (const { full, thumbnail, placeholder } of stored) {
         await manager.query(
-          `INSERT INTO parking_photos (spot_id, author_id, private_key, private_thumbnail_key) VALUES ($1,$2,$3,$4)`,
-          [id, authorId, full, thumbnail],
+          `INSERT INTO parking_photos (spot_id, author_id, private_key, private_thumbnail_key, placeholder) VALUES ($1,$2,$3,$4,$5)`,
+          [id, authorId, full, thumbnail, placeholder],
         );
       }
       if (publish) await this.publish(manager, id, authorId, author.nickname);

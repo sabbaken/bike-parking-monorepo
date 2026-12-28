@@ -90,6 +90,7 @@ export const ru = {
   },
   mySpots: {
     loadFailed: 'Не удалось загрузить. Повторить',
+    emptyTitle: 'Пока нет мест',
     empty: 'Здесь появятся ваши парковки и результаты проверки.',
     spotStatus: 'Место · {{status}}',
     photoStatus: 'Фото {{number}} · {{status}}',

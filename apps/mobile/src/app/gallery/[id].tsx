@@ -87,6 +87,7 @@ function Gallery({ photos, photo, onPhotoError }: { photos: PublicSpot['photos']
             accessibilityLabel={t('photos.ofParkingNumbered', { number: itemIndex + 1 })}
             // Signed links change with every response, the photo itself does not.
             source={{ uri: item.url, cacheKey: `${item.id}-full` }}
+            placeholder={item.placeholder}
             onError={onPhotoError}
             contentFit="contain"
             style={{ width, height: '100%' }}

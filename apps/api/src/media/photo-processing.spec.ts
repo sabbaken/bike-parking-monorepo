@@ -1,4 +1,5 @@
 import { submissionError } from '@bike-parking/contracts';
+import { isBlurhashValid } from 'blurhash';
 import sharp from 'sharp';
 import { processPhoto } from './photo-processing';
 
@@ -38,6 +39,17 @@ describe('processPhoto', () => {
       width: 480,
       height: 480,
     });
+  });
+
+  it('makes a placeholder with the proportions of the photo', async () => {
+    const color = await image(1600, 1200).jpeg().toBuffer();
+    const gray = await image(1200, 1600).grayscale().jpeg().toBuffer();
+    const landscape = (await processPhoto(color)).placeholder;
+    const portrait = (await processPhoto(gray)).placeholder;
+    expect(landscape).toMatchObject({ width: 32, height: 24 });
+    expect(portrait).toMatchObject({ width: 24, height: 32 });
+    expect(isBlurhashValid(landscape.blurhash).result).toBe(true);
+    expect(isBlurhashValid(portrait.blurhash).result).toBe(true);
   });
 
   it('rejects unsupported, truncated and out-of-bounds inputs', async () => {

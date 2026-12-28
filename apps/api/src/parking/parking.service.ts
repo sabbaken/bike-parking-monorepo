@@ -3,6 +3,7 @@ import type {
   Coordinates,
   MapMarker,
   MapViewport,
+  PhotoPlaceholder,
   PublicSpot,
 } from '@bike-parking/contracts';
 import { DataSource } from 'typeorm';
@@ -23,7 +24,12 @@ interface SpotRow extends Coordinates {
   title: string | null;
   address: string | null;
   source: 'osm' | 'user';
-  photos: { id: string; key: string; thumbnailKey: string }[];
+  photos: {
+    id: string;
+    key: string;
+    thumbnailKey: string;
+    placeholder: PhotoPlaceholder | null;
+  }[];
 }
 
 // From this zoom, about 200–500 m across a phone screen, every parking is shown separately, even if markers overlap:
@@ -120,7 +126,8 @@ export class ParkingService {
          ST_Y(s.location) AS latitude, ST_X(s.location) AS longitude,
          coalesce((
            SELECT json_agg(json_build_object(
-             'id', p.id, 'key', p.public_key, 'thumbnailKey', p.public_thumbnail_key
+             'id', p.id, 'key', p.public_key, 'thumbnailKey', p.public_thumbnail_key,
+             'placeholder', p.placeholder
            ) ORDER BY p.created_at, p.id)
            FROM parking_photos p
            WHERE p.spot_id = s.id AND p.status = 'approved'
@@ -136,10 +143,11 @@ export class ParkingService {
       coordinates: { latitude, longitude },
       status: 'published',
       photos: await Promise.all(
-        photos.map(async ({ id, key, thumbnailKey }) => ({
+        photos.map(async ({ id, key, thumbnailKey, placeholder }) => ({
           id,
           url: await this.storage.publicUrl(key),
           thumbnailUrl: await this.storage.publicUrl(thumbnailKey),
+          placeholder,
         })),
       ),
     };
