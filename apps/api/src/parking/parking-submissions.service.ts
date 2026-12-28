@@ -1,4 +1,5 @@
 import {
+  addPhotoSchema,
   createParkingSchema,
   positionError,
   submissionError,
@@ -325,7 +326,11 @@ export class ParkingSubmissionsService
     attemptId: string,
     request: Request,
   ) {
-    const { photos } = await readParkingUpload(request, 1);
+    const { payload, photos } = await readParkingUpload(request, 1);
+    const parsed = addPhotoSchema.safeParse(payload);
+    if (!parsed.success)
+      throw new BadRequestException({ code: submissionError.invalidInput });
+    const { publish } = parsed.data;
     const requireAccess = async (manager?: EntityManager) => {
       const { canAdd } = await this.photoAccess(authorId, spotId, manager);
       if (!canAdd)
@@ -337,7 +342,9 @@ export class ParkingSubmissionsService
       photos,
     );
     return this.db.transaction(async (manager) => {
-      await this.requireActiveAccount(manager, authorId);
+      const author = await this.requireActiveAccount(manager, authorId);
+      if (publish && author.role !== 'admin')
+        throw new ForbiddenException({ code: 'ADMIN_REQUIRED' });
       await this.lockAttempt(manager, attemptId);
       // Simultaneous uploads for one parking must not exceed the limit together.
       await manager.query(
@@ -345,10 +352,13 @@ export class ParkingSubmissionsService
         [spotId],
       );
       await requireAccess(manager);
-      await manager.query(
-        `INSERT INTO parking_photos (spot_id, author_id, private_key, private_thumbnail_key, placeholder) VALUES ($1,$2,$3,$4,$5)`,
+      const [{ id }]: { id: string }[] = await manager.query(
+        `INSERT INTO parking_photos (spot_id, author_id, private_key, private_thumbnail_key, placeholder)
+         VALUES ($1,$2,$3,$4,$5) RETURNING id`,
         [spotId, authorId, full, thumbnail, placeholder],
       );
+      if (publish)
+        await this.approvePhotos(manager, [id], authorId, author.nickname);
       await manager.query(
         "UPDATE parking_upload_attempts SET state = 'submitted', spot_id = $2 WHERE id = $1",
         [attemptId, spotId],
@@ -400,13 +410,19 @@ export class ParkingSubmissionsService
           position.accuracy,
         ],
       );
+      const photoIds: string[] = [];
       for (const { full, thumbnail, placeholder } of stored) {
-        await manager.query(
-          `INSERT INTO parking_photos (spot_id, author_id, private_key, private_thumbnail_key, placeholder) VALUES ($1,$2,$3,$4,$5)`,
+        const [photo]: { id: string }[] = await manager.query(
+          `INSERT INTO parking_photos (spot_id, author_id, private_key, private_thumbnail_key, placeholder)
+           VALUES ($1,$2,$3,$4,$5) RETURNING id`,
           [id, authorId, full, thumbnail, placeholder],
         );
+        photoIds.push(photo.id);
       }
-      if (publish) await this.publish(manager, id, authorId, author.nickname);
+      if (publish) {
+        await this.publish(manager, id, authorId, author.nickname);
+        await this.approvePhotos(manager, photoIds, authorId, author.nickname);
+      }
       await manager.query(
         "UPDATE parking_upload_attempts SET state = 'submitted', spot_id = $2 WHERE id = $1",
         [attemptId, id],
@@ -415,7 +431,7 @@ export class ParkingSubmissionsService
     });
   }
 
-  // Leaves the same records as if the administrator had approved everything in the moderation queue.
+  // Together with approvePhotos leaves the same records as decisions in the moderation queue.
   private async publish(
     manager: EntityManager,
     spotId: string,
@@ -427,15 +443,6 @@ export class ParkingSubmissionsService
       [spotId],
     );
     await manager.query(
-      `UPDATE parking_photos SET status = 'approved', moderation_revision = moderation_revision + 1 WHERE spot_id = $1`,
-      [spotId],
-    );
-    await manager.query(
-      `INSERT INTO parking_media_jobs (photo_id, kind)
-       SELECT id, 'sync_public' FROM parking_photos WHERE spot_id = $1`,
-      [spotId],
-    );
-    await manager.query(
       `INSERT INTO moderation_actions
         (moderator_id, moderator_nickname, spot_id, photo_id, action, reason, previous, current)
        SELECT $2::uuid, $3::text, s.id, NULL::uuid, 'publish', '',
@@ -443,12 +450,34 @@ export class ParkingSubmissionsService
          jsonb_build_object('status', 'published', 'coordinates', c.coordinates)
        FROM parking_spots s, LATERAL (SELECT jsonb_build_object(
          'latitude', ST_Y(s.location), 'longitude', ST_X(s.location)) AS coordinates) c
-       WHERE s.id = $1
-       UNION ALL
+       WHERE s.id = $1`,
+      [spotId, adminId, nickname],
+    );
+  }
+
+  private async approvePhotos(
+    manager: EntityManager,
+    photoIds: string[],
+    adminId: string,
+    nickname: string,
+  ) {
+    await manager.query(
+      `UPDATE parking_photos SET status = 'approved', moderation_revision = moderation_revision + 1
+       WHERE id = ANY($1::uuid[])`,
+      [photoIds],
+    );
+    await manager.query(
+      `INSERT INTO parking_media_jobs (photo_id, kind)
+       SELECT id, 'sync_public' FROM unnest($1::uuid[]) AS id`,
+      [photoIds],
+    );
+    await manager.query(
+      `INSERT INTO moderation_actions
+        (moderator_id, moderator_nickname, spot_id, photo_id, action, reason, previous, current)
        SELECT $2::uuid, $3::text, spot_id, id, 'approve', '',
          jsonb_build_object('status', 'pending'), jsonb_build_object('status', 'approved')
-       FROM parking_photos WHERE spot_id = $1`,
-      [spotId, adminId, nickname],
+       FROM parking_photos WHERE id = ANY($1::uuid[])`,
+      [photoIds, adminId, nickname],
     );
   }
 

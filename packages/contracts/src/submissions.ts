@@ -35,6 +35,13 @@ export const createParkingSchema = z.object({
 });
 export type CreateParking = z.input<typeof createParkingSchema>;
 
+// Older versions of the app send a photo without a payload.
+export const addPhotoSchema = z.object({
+  // Skips the moderation. Only for administrators.
+  publish: z.boolean().default(false),
+}).default({ publish: false });
+export type AddPhoto = z.input<typeof addPhotoSchema>;
+
 export const submissionError = {
   invalidInput: 'INVALID_INPUT',
   accountInactive: 'ACCOUNT_INACTIVE',
