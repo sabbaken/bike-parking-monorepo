@@ -9,6 +9,7 @@ import { i18n, useTranslation } from '@bike-parking/i18n';
 import {
   ApiError,
   createParkingMutationOptions,
+  moderationKeys,
   nearbyParkingQueryOptions,
   parkingKeys,
 } from '@bike-parking/queries';
@@ -18,9 +19,10 @@ import { Image } from 'expo-image';
 import * as Location from 'expo-location';
 import { router, usePreventRemove } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, AppState, Pressable, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
+import { ActivityIndicator, Alert, AppState, Pressable, ScrollView, StyleSheet, Switch, Text, View, type ScrollViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useDispatch, useSelector } from 'react-redux';
+import { isActiveAdmin } from '../features/moderation/access';
 import { PillButton } from '../features/parking/pill-button';
 import { deleteDraftPhoto, parkingForm } from '../features/submissions/draft-files';
 import { ParkingPinMap } from '../features/submissions/parking-pin-map';
@@ -63,12 +65,15 @@ export default function AddParkingScreen() {
   const [measuring, setMeasuring] = useState(false);
   const [sending, setSending] = useState(false);
   const [closing, setClosing] = useState(false);
+  const [publishNow, setPublishNow] = useState(true);
   const measurementLock = useRef(false);
   const submissionLock = useRef(false);
   const submitted = useRef(false);
   const waitingForSettings = useRef(false);
   const scroll = useRef<ScrollViewInstance>(null);
   const openedDraftKey = useRef<string | undefined>(undefined);
+  const admin = isActiveAdmin(session.data?.user);
+  const publish = admin && publishNow;
   const sessionId = session.data?.session.id;
   const notice = lastNotice?.sessionId && lastNotice.sessionId !== sessionId ? undefined : lastNotice;
   const showNearby = !!duplicatePoint && !!draft?.coordinates
@@ -206,12 +211,13 @@ export default function AddParkingScreen() {
         if (needsManualPoint(store.getState().parkingDraft)) return;
       }
 
-      await create.mutateAsync({ key, form: parkingForm({ coordinates, position, allowDuplicate }, photos) });
+      const created = await create.mutateAsync({ key, form: parkingForm({ coordinates, position, allowDuplicate, publish }, photos) });
       submitted.current = true;
       setClosing(true);
       photos.forEach(deleteDraftPhoto);
       void queryClient.invalidateQueries({ queryKey: parkingKeys.all });
-      dispatch(showToast(t('submission.sent')));
+      if (admin) void queryClient.invalidateQueries({ queryKey: moderationKeys.all });
+      dispatch(showToast(t(created.status === 'published' ? 'submission.published' : 'submission.sent')));
       disablePrevention();
       router.dismissTo('/');
     } catch (error) {
@@ -377,9 +383,17 @@ export default function AddParkingScreen() {
                 {t('submission.photoHint')}{form.photos.length > 0 && ` ${t('submission.retakeHint')}`}
               </Text>
             </View>
-            <Text maxFontSizeMultiplier={2} style={[hint, styles.moderation]}>
-              {t('submission.moderationHint')}
-            </Text>
+            {admin && (
+              <View style={[card, styles.publish]}>
+                <Text maxFontSizeMultiplier={2} style={[text, styles.publishLabel]}>{t('submission.publishNow')}</Text>
+                <Switch accessibilityLabel={t('submission.publishNow')} disabled={sending} value={publishNow} onValueChange={setPublishNow} />
+              </View>
+            )}
+            {!publish && (
+              <Text maxFontSizeMultiplier={2} style={[hint, styles.moderation]}>
+                {t('submission.moderationHint')}
+              </Text>
+            )}
           </>
         )}
       </ScrollView>
@@ -397,6 +411,8 @@ const styles = StyleSheet.create({
   hint: { fontSize: 14, lineHeight: 19, paddingHorizontal: 16 },
   mapHint: { marginTop: -14 },
   moderation: { marginTop: 'auto' },
+  publish: { flexDirection: 'row', alignItems: 'center' },
+  publishLabel: { flex: 1 },
   card: { borderRadius: 16, padding: 16, gap: 12 },
   cardTitle: { fontSize: 17, fontWeight: '600' },
   text: { fontSize: 16, lineHeight: 22 },

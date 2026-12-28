@@ -18,9 +18,7 @@ services:
 
   api:
     restart: unless-stopped
-    build:
-      context: ..
-      dockerfile: infra/Dockerfile
+    image: ghcr.io/sabbaken/bike-parking-monorepo-api:${API_VERSION:-latest}
     command: ['sh', '-ec', 'node node_modules/typeorm/cli.js migration:run -d dist/database/data-source.js && exec node dist/main.js']
     environment:
       NODE_ENV: production
@@ -51,9 +49,7 @@ services:
   # Loads parkings from open data once a month. Not a part of the default stack: a country file takes gigabytes.
   parking-sync:
     profiles: ['sync']
-    build:
-      context: ..
-      dockerfile: infra/Dockerfile
+    image: ghcr.io/sabbaken/bike-parking-monorepo-api:${API_VERSION:-latest}
     command: ['node', 'dist/parking-sync/main.js', '--watch']
     init: true
     restart: unless-stopped

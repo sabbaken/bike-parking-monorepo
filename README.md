@@ -138,10 +138,13 @@ S3_SECRET_ACCESS_KEY=
 
 Сгенерируйте отдельно пароль PostgreSQL и секрет Better Auth командой `openssl rand -hex 32` для каждого. Hex-пароль можно подставить в URL базы без экранирования. Если включён вход через Google или Apple, добавьте соответствующие переменные из `.env.example`.
 
+Compose берёт образ API из GHCR. По умолчанию это тег `latest`, конкретную версию задаёт `API_VERSION`. Исходники на сервере не нужны, достаточно файла `infra/compose.production.yaml`.
+
 Из корня репозитория на VPS:
 
 ```sh
-docker compose --env-file /etc/bike-parking/production.env -f infra/compose.production.yaml up -d --build --wait
+docker compose --env-file /etc/bike-parking/production.env -f infra/compose.production.yaml pull
+docker compose --env-file /etc/bike-parking/production.env -f infra/compose.production.yaml up -d --wait
 curl -fsS http://127.0.0.1:3000/health
 ```
 

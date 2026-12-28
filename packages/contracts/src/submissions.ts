@@ -26,6 +26,8 @@ export const createParkingSchema = z.object({
   coordinates: coordinatesSchema,
   position: positionMeasurementSchema,
   allowDuplicate: z.boolean().default(false),
+  // Skips the moderation. Only for administrators.
+  publish: z.boolean().default(false),
 });
 export type CreateParking = z.input<typeof createParkingSchema>;
 

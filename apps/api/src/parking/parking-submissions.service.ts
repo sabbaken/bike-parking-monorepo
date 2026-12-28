@@ -142,12 +142,13 @@ export class ParkingSubmissionsService
   }
 
   private async requireActiveAccount(manager: EntityManager, authorId: string) {
-    const [active]: { id: string }[] = await manager.query(
-      `SELECT id FROM "user" WHERE id = $1 AND status = 'active' FOR SHARE`,
+    const [active]: { role: string; nickname: string }[] = await manager.query(
+      `SELECT role, nickname FROM "user" WHERE id = $1 AND status = 'active' FOR SHARE`,
       [authorId],
     );
     if (!active)
       throw new ForbiddenException({ code: submissionError.accountInactive });
+    return active;
   }
 
   private async reserve(authorId: string, key: string): Promise<UploadAttempt> {
@@ -351,7 +352,7 @@ export class ParkingSubmissionsService
     const parsed = createParkingSchema.safeParse(payload);
     if (!parsed.success)
       throw new BadRequestException({ code: submissionError.invalidInput });
-    const { coordinates, position, allowDuplicate } = parsed.data;
+    const { coordinates, position, allowDuplicate, publish } = parsed.data;
     const validation = positionError(position, receivedAt);
     if (validation) throw new BadRequestException({ code: validation });
 
@@ -367,7 +368,9 @@ export class ParkingSubmissionsService
 
     const keys = await this.storePhotos(attemptId, photos);
     return this.db.transaction(async (manager) => {
-      await this.requireActiveAccount(manager, authorId);
+      const author = await this.requireActiveAccount(manager, authorId);
+      if (publish && author.role !== 'admin')
+        throw new ForbiddenException({ code: 'ADMIN_REQUIRED' });
       await this.lockAttempt(manager, attemptId);
       const [{ id }]: { id: string }[] = await manager.query(
         `INSERT INTO parking_spots (author_id, location, moderation_reason, submitted_position, submitted_accuracy)
@@ -388,12 +391,50 @@ export class ParkingSubmissionsService
           [id, authorId, full, thumbnail],
         );
       }
+      if (publish) await this.publish(manager, id, authorId, author.nickname);
       await manager.query(
         "UPDATE parking_upload_attempts SET state = 'submitted', spot_id = $2 WHERE id = $1",
         [attemptId, id],
       );
       return this.recordedSpot(authorId, id, manager);
     });
+  }
+
+  // Leaves the same records as if the administrator had approved everything in the moderation queue.
+  private async publish(
+    manager: EntityManager,
+    spotId: string,
+    adminId: string,
+    nickname: string,
+  ) {
+    await manager.query(
+      `UPDATE parking_spots SET status = 'published', moderation_revision = moderation_revision + 1 WHERE id = $1`,
+      [spotId],
+    );
+    await manager.query(
+      `UPDATE parking_photos SET status = 'approved', moderation_revision = moderation_revision + 1 WHERE spot_id = $1`,
+      [spotId],
+    );
+    await manager.query(
+      `INSERT INTO parking_media_jobs (photo_id, kind)
+       SELECT id, 'sync_public' FROM parking_photos WHERE spot_id = $1`,
+      [spotId],
+    );
+    await manager.query(
+      `INSERT INTO moderation_actions
+        (moderator_id, moderator_nickname, spot_id, photo_id, action, reason, previous, current)
+       SELECT $2::uuid, $3::text, s.id, NULL::uuid, 'publish', '',
+         jsonb_build_object('status', 'pending', 'coordinates', c.coordinates),
+         jsonb_build_object('status', 'published', 'coordinates', c.coordinates)
+       FROM parking_spots s, LATERAL (SELECT jsonb_build_object(
+         'latitude', ST_Y(s.location), 'longitude', ST_X(s.location)) AS coordinates) c
+       WHERE s.id = $1
+       UNION ALL
+       SELECT $2::uuid, $3::text, spot_id, id, 'approve', '',
+         jsonb_build_object('status', 'pending'), jsonb_build_object('status', 'approved')
+       FROM parking_photos WHERE spot_id = $1`,
+      [spotId, adminId, nickname],
+    );
   }
 
   private async cleanup() {

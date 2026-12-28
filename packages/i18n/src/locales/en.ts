@@ -122,6 +122,8 @@ export const en: Translation = {
     keepEditing: 'Keep editing',
     discard: 'Delete draft',
     sent: 'Submitted',
+    published: 'Parking spot published',
+    publishNow: 'Publish immediately',
     sessionExpired: 'Your session has expired. Sign in again to submit the saved draft.',
     failed: 'Couldn’t submit the parking spot. Your draft is saved, so you can try again.',
     expandMap: 'Expand map',
