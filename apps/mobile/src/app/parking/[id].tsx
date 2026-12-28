@@ -95,6 +95,7 @@ export default function SpotScreen() {
                 cachePolicy="memory-disk"
                 // Signed links change with every response, the photo itself does not.
                 source={{ uri: photo.thumbnailUrl, cacheKey: `${photo.id}-thumbnail` }}
+                placeholder={photo.placeholder}
                 onError={refreshPhotoLinks}
                 contentFit="cover"
                 style={photoStyle}

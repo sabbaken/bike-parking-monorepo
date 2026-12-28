@@ -47,10 +47,20 @@ export const mapResponseSchema = z.object({ markers: z.array(mapMarkerSchema) })
 // How long the photo links from the API work, in seconds.
 export const photoUrlLifetime = 3600;
 
+// What to show while the photo is loading. The size is tiny, it only keeps the proportions of the photo.
+export const photoPlaceholderSchema = z.object({
+  blurhash: z.string(),
+  width: z.number().int().positive(),
+  height: z.number().int().positive(),
+});
+export type PhotoPlaceholder = z.infer<typeof photoPlaceholderSchema>;
+
 export const publicPhotoSchema = z.object({
   id: z.string().uuid(),
   url: z.string().url(),
   thumbnailUrl: z.string().url(),
+  // Null for older photos. Missing in responses of older servers.
+  placeholder: photoPlaceholderSchema.nullish(),
 });
 export const publicSpotSchema = parkingSummarySchema.extend({
   status: z.literal('published'),

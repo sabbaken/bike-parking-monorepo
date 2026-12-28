@@ -1,5 +1,9 @@
-import { submissionError } from '@bike-parking/contracts';
+import {
+  submissionError,
+  type PhotoPlaceholder,
+} from '@bike-parking/contracts';
 import { UnprocessableEntityException } from '@nestjs/common';
+import { encode } from 'blurhash';
 import sharp from 'sharp';
 
 const pngSignature = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
@@ -37,6 +41,22 @@ function isMultiPictureJpeg(input: Buffer) {
     offset += length + 2;
   }
   return false;
+}
+
+async function photoPlaceholder(image: Buffer): Promise<PhotoPlaceholder> {
+  const { data, info } = await sharp(image)
+    .resize(32, 32, { fit: 'inside' })
+    .toColourspace('srgb')
+    .ensureAlpha()
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  const { width, height } = info;
+  const [x, y] = width >= height ? [4, 3] : [3, 4];
+  return {
+    blurhash: encode(new Uint8ClampedArray(data), width, height, x, y),
+    width,
+    height,
+  };
 }
 
 export async function processPhoto(input: Buffer) {
@@ -86,7 +106,7 @@ export async function processPhoto(input: Buffer) {
       .resize(480, 480, { fit: 'inside', withoutEnlargement: true })
       .jpeg({ quality: 78 })
       .toBuffer();
-    return { full, thumbnail };
+    return { full, thumbnail, placeholder: await photoPlaceholder(thumbnail) };
   } catch (error) {
     if (error instanceof UnprocessableEntityException) throw error;
     if (error instanceof Error && error.message.includes('pixel limit')) {

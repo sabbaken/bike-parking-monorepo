@@ -92,6 +92,7 @@ export const en: Translation = {
   },
   mySpots: {
     loadFailed: 'Couldn’t load. Try again',
+    emptyTitle: 'No spots yet',
     empty: 'Your parking spots and their review results will appear here.',
     spotStatus: 'Spot · {{status}}',
     photoStatus: 'Photo {{number}} · {{status}}',

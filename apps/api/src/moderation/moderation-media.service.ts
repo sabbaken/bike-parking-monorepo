@@ -132,7 +132,7 @@ export class ModerationMediaService implements OnModuleInit, OnModuleDestroy {
       photo.private_thumbnail_key,
     ]);
     await manager.query(
-      'UPDATE parking_photos SET private_deleted_at = now() WHERE id = $1',
+      'UPDATE parking_photos SET private_deleted_at = now(), placeholder = NULL WHERE id = $1',
       [id],
     );
   }
