@@ -1,6 +1,6 @@
 import { submissionLimits, type Coordinates } from '@bike-parking/contracts';
 import { useTranslation } from '@bike-parking/i18n';
-import { photoAccessQueryOptions, spotQueryOptions } from '@bike-parking/queries';
+import { photoAccessQueryOptions, photoUrlStaleTime, spotQueryOptions } from '@bike-parking/queries';
 import { useQuery } from '@tanstack/react-query';
 import { GlassView, isLiquidGlassAvailable } from 'expo-glass-effect';
 import { Image } from 'expo-image';
@@ -44,6 +44,11 @@ export default function SpotScreen() {
   const photoWidth = Math.min(200, (width - sideInset - 2 * photoGap - 8) / 2);
   const photoStyle = [styles.photo, { width: photoWidth, backgroundColor: palette.surface }];
 
+  // The screen may stay open for longer than the photo links work.
+  function refreshPhotoLinks() {
+    if (Date.now() - spot.dataUpdatedAt > photoUrlStaleTime) void spot.refetch({ cancelRefetch: false });
+  }
+
   function navigate({ latitude, longitude }: Coordinates) {
     if (!canChooseNavigationApp) openRoute('google', { latitude, longitude });
     else if (navigationApp !== 'ask') openRoute(navigationApp, { latitude, longitude });
@@ -86,7 +91,7 @@ export default function SpotScreen() {
               accessibilityLabel={t('parking.openPhoto', { number: index + 1, total: data.photos.length })}
               onPress={() => router.push({ pathname: '/gallery/[id]', params: { id, photo: photo.id } })}
             >
-              <Image cachePolicy="none" source={photo.thumbnailUrl} contentFit="cover" style={photoStyle} />
+              <Image cachePolicy="none" source={photo.thumbnailUrl} onError={refreshPhotoLinks} contentFit="cover" style={photoStyle} />
             </Pressable>
           ))}
           {canAddPhoto && (

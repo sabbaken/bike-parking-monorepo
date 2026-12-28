@@ -6,7 +6,7 @@ import type {
   PublicSpot,
 } from '@bike-parking/contracts';
 import { DataSource } from 'typeorm';
-import { publicMediaUrl } from '../media/public-media-url';
+import { MediaStorageService } from '../media/media-storage.service';
 
 interface MapRow extends Coordinates {
   id: string;
@@ -37,7 +37,10 @@ const cityGroups = 2.5;
 
 @Injectable()
 export class ParkingService {
-  constructor(private readonly db: DataSource) {}
+  constructor(
+    private readonly db: DataSource,
+    private readonly storage: MediaStorageService,
+  ) {}
 
   async map({
     west,
@@ -132,11 +135,13 @@ export class ParkingService {
       ...summary,
       coordinates: { latitude, longitude },
       status: 'published',
-      photos: photos.flatMap(({ id, key, thumbnailKey }) => {
-        const url = publicMediaUrl(key);
-        const thumbnailUrl = publicMediaUrl(thumbnailKey);
-        return url && thumbnailUrl ? [{ id, url, thumbnailUrl }] : [];
-      }),
+      photos: await Promise.all(
+        photos.map(async ({ id, key, thumbnailKey }) => ({
+          id,
+          url: await this.storage.publicUrl(key),
+          thumbnailUrl: await this.storage.publicUrl(thumbnailKey),
+        })),
+      ),
     };
   }
 }

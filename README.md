@@ -85,7 +85,7 @@ API использует Better Auth с интеграцией NestJS. Моби�
 3. Для Apple зарегистрируйте Services ID, связанный с App ID `com.bikeparking.app`. Зарегистрируйте домен и return URL `$BETTER_AUTH_URL/api/auth/callback/apple`. Заполните `APPLE_OAUTH_CLIENT_ID` значением Services ID, а `APPLE_OAUTH_CLIENT_SECRET` JWT клиента. Заменяйте JWT до окончания срока действия.
 4. Укажите тот же адрес в `EXPO_PUBLIC_API_URL`. Для сборки задайте `EXPO_PUBLIC_TERMS_URL` и `EXPO_PUBLIC_PRIVACY_URL` со ссылками на опубликованные документы.
 
-Роль модератора задаётся на сервере в поле `role` таблицы `"user"`. В обычной регистрации Better Auth выдаёт роль `member`. Для публикации одобренных фото задайте `S3_PUBLIC_BASE_URL` с адресом публичного бакета, доступным мобильным устройствам.
+Роль модератора задаётся на сервере в поле `role` таблицы `"user"`. В обычной регистрации Better Auth выдаёт роль `member`.
 
 Для пилота после MVP выбран [Geoapify Reverse Geocoding](https://www.geoapify.com/get-started-with-maps-api/). Бесплатный тариф предусматривает 3000 кредитов в день и атрибуцию. Для городов предусмотрите собственный устойчивый ID и соответствие идентификатору провайдера.
 
@@ -101,6 +101,48 @@ API использует Better Auth с интеграцией NestJS. Моби�
 
 Парковка и фото проходят проверку отдельно. Обработчик фоновых задач копирует снимок в публичный бакет после одобрения фото и публикации места. При снятии он удаляет обе версии из публичного бакета. В приватном бакете отклонённые материалы хранятся 30 дней.
 
-Для Cloudflare R2 настройте приватный и публичный бакеты, S3-совместимый endpoint и `S3_PUBLIC_BASE_URL` с адресом публичного бакета. Если домен использует Cloudflare CDN, задайте `CLOUDFLARE_ZONE_ID` и `CLOUDFLARE_CACHE_PURGE_TOKEN` с правом [Cache Purge](https://developers.cloudflare.com/api/cache/methods/purge/). Задача повторит очистку после сбоя.
+Приложение загружает одобренные фото напрямую из хранилища. API подписывает ссылки на объекты `bike-parking-public` при каждом запросе парковки, ссылка действует один час. Оба бакета R2 могут оставаться закрытыми. Подписанную ссылку может открыть любой, у кого она есть, пока не истечёт срок или объект не удалён. Фото на модерации API отдаёт сам и только модераторам.
+
+Если задан `S3_PUBLIC_BASE_URL`, API вместо подписанных возвращает постоянные ссылки на этот адрес. Он нужен для локальной разработки, когда устройству недоступен `S3_ENDPOINT`. Если по этому адресу бакет открыт через Cloudflare CDN, задайте `CLOUDFLARE_ZONE_ID` и `CLOUDFLARE_CACHE_PURGE_TOKEN` с правом [Cache Purge](https://developers.cloudflare.com/api/cache/methods/purge/). Задача повторит очистку после сбоя.
 
 Compose настраивает публичное чтение только для обработанных вариантов в корзине LocalStack. Если приложение запущено на физическом устройстве, предложите ему доступный адрес S3 в `S3_PUBLIC_BASE_URL`. Для этого порту LocalStack нужно быть доступным с устройства или через туннель. Для Android-эмулятора можно пробросить локальный порт командой `adb reverse tcp:4566 tcp:4566`.
+
+## Деплой API на VPS с Cloudflare R2
+
+Terraform в `infra/cloudflare` создаёт два бакета Standard: `bike-parking-private` для фото на модерации и `bike-parking-public` для одобренных фото. Подписка R2 должна быть активна. Передайте Terraform токен Cloudflare с правом `Workers R2 Storage Write` для нужного аккаунта через переменную окружения `CLOUDFLARE_API_TOKEN`. Если бакеты уже созданы, пропустите запуск Terraform. Для нового аккаунта создайте `infra/cloudflare/terraform.tfvars`:
+
+```hcl
+cloudflare_account_id = "<ACCOUNT_ID>"
+```
+
+Домен для бакета и адрес `r2.dev` не нужны: `public_media_domain` не задавайте.
+
+```sh
+terraform -chdir=infra/cloudflare init
+terraform -chdir=infra/cloudflare plan -out=release.tfplan
+terraform -chdir=infra/cloudflare apply release.tfplan
+```
+
+Храните локальный state в надёжном месте и сохраните его для следующих запусков. Проверьте, что план содержит только ожидаемые изменения. Для API выпустите отдельный R2 API token с правами Object Read & Write только для этих двух бакетов. Возьмите Access Key ID и Secret Access Key из Cloudflare, а S3 endpoint из output `s3_endpoint`. API подписывает ссылки этим же ключом, поэтому после его отзыва выданные ссылки перестанут работать.
+
+Создайте на VPS файл с правами `0600` вне репозитория, например `/etc/bike-parking/production.env`, и заполните его:
+
+```dotenv
+POSTGRES_PASSWORD=
+BETTER_AUTH_URL=https://bike-parking-map.duckdns.org
+BETTER_AUTH_SECRET=
+S3_ENDPOINT=https://<ACCOUNT_ID>.r2.cloudflarestorage.com
+S3_ACCESS_KEY_ID=
+S3_SECRET_ACCESS_KEY=
+```
+
+Сгенерируйте отдельно пароль PostgreSQL и секрет Better Auth командой `openssl rand -hex 32` для каждого. Hex-пароль можно подставить в URL базы без экранирования. Если включён вход через Google или Apple, добавьте соответствующие переменные из `.env.example`.
+
+Из корня репозитория на VPS:
+
+```sh
+docker compose --env-file /etc/bike-parking/production.env -f infra/compose.production.yaml up -d --build --wait
+curl -fsS http://127.0.0.1:3000/health
+```
+
+Настройте HTTPS reverse proxy на VPS для `BETTER_AUTH_URL` с проксированием на `127.0.0.1:3000`. Если порт занят, задайте `API_PORT` и поменяйте порт в конфигурации прокси. PostgreSQL доступен внутри сети Compose, а данные находятся в именованном томе. API запускает миграции при старте. Перед обновлением с миграциями сделайте резервную копию базы. Этот Compose по умолчанию создаёт отдельную базу, поэтому перенос существующих данных выполняется отдельно. Для импорта парковок используйте профиль `--profile sync`.

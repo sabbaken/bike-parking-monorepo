@@ -1,4 +1,4 @@
-import { mapResponseSchema, publicSpotSchema } from '@bike-parking/contracts';
+import { mapResponseSchema, photoUrlLifetime, publicSpotSchema } from '@bike-parking/contracts';
 import type { MapViewport } from '@bike-parking/contracts';
 import { keepPreviousData, queryOptions } from '@tanstack/react-query';
 import { fetchApi } from './api';
@@ -31,6 +31,9 @@ export function mapQueryOptions(baseUrl: string, viewport: MapViewport) {
     staleTime: 30_000,
   });
 }
+
+// Photo links in a response older than this have expired or are about to.
+export const photoUrlStaleTime = (photoUrlLifetime - 300) * 1000;
 
 export function spotQueryOptions(baseUrl: string, id: string) {
   return queryOptions({

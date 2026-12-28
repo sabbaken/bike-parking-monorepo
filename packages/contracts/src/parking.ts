@@ -44,6 +44,9 @@ export const mapMarkerSchema = z.discriminatedUnion('kind', [
 export type MapMarker = z.infer<typeof mapMarkerSchema>;
 export const mapResponseSchema = z.object({ markers: z.array(mapMarkerSchema) });
 
+// How long the photo links from the API work, in seconds.
+export const photoUrlLifetime = 3600;
+
 export const publicPhotoSchema = z.object({
   id: z.string().uuid(),
   url: z.string().url(),

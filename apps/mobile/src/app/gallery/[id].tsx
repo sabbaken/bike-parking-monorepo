@@ -1,6 +1,6 @@
 import type { PublicSpot } from '@bike-parking/contracts';
 import { useTranslation } from '@bike-parking/i18n';
-import { spotQueryOptions } from '@bike-parking/queries';
+import { photoUrlStaleTime, spotQueryOptions } from '@bike-parking/queries';
 import { useQuery } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { router, useLocalSearchParams } from 'expo-router';
@@ -15,10 +15,18 @@ import { usePalette } from '../../lib/appearance';
 export default function GalleryScreen() {
   const { t } = useTranslation();
   const { id, photo } = useLocalSearchParams<{ id: string; photo?: string }>();
-  const spot = useQuery(spotQueryOptions(apiUrl, id));
+  // Every response has new links, so a refetch on opening would load the same photos twice.
+  const spot = useQuery({ ...spotQueryOptions(apiUrl, id), staleTime: photoUrlStaleTime });
   const palette = usePalette();
 
-  if (!spot.isError && spot.data?.photos.length) return <Gallery photos={spot.data.photos} photo={photo} />;
+  // The screen may stay open for longer than the photo links work.
+  function refreshPhotoLinks() {
+    if (Date.now() - spot.dataUpdatedAt > photoUrlStaleTime) void spot.refetch({ cancelRefetch: false });
+  }
+
+  if (!spot.isError && spot.data?.photos.length) {
+    return <Gallery photos={spot.data.photos} photo={photo} onPhotoError={refreshPhotoLinks} />;
+  }
   return (
     <>
       <GalleryHeader label={t('photos.ofParking')} />
@@ -54,7 +62,7 @@ function GalleryHeader({ label }: { label: string }) {
   );
 }
 
-function Gallery({ photos, photo }: { photos: PublicSpot['photos']; photo?: string }) {
+function Gallery({ photos, photo, onPhotoError }: { photos: PublicSpot['photos']; photo?: string; onPhotoError: () => void }) {
   const { t } = useTranslation();
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -78,6 +86,7 @@ function Gallery({ photos, photo }: { photos: PublicSpot['photos']; photo?: stri
             accessible
             accessibilityLabel={t('photos.ofParkingNumbered', { number: itemIndex + 1 })}
             source={item.url}
+            onError={onPhotoError}
             contentFit="contain"
             style={{ width, height: '100%' }}
           />

@@ -5,8 +5,11 @@ import {
   PutObjectCommand,
   S3Client,
 } from '@aws-sdk/client-s3';
+import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
+import { photoUrlLifetime } from '@bike-parking/contracts';
 import { Injectable, OnModuleDestroy } from '@nestjs/common';
 import type { Readable } from 'node:stream';
+import { publicMediaUrl } from './public-media-url';
 
 @Injectable()
 export class MediaStorageService implements OnModuleDestroy {
@@ -57,6 +60,22 @@ export class MediaStorageService implements OnModuleDestroy {
       body: object.Body as Readable,
       contentLength: object.ContentLength,
     };
+  }
+
+  /**
+   * Pass only keys of approved photos read from the database: anyone with the link can open the object.
+   * With S3_PUBLIC_BASE_URL the links are permanent. Local development needs it,
+   * because devices may not reach the S3 endpoint that the API uses.
+   */
+  async publicUrl(key: string): Promise<string> {
+    return (
+      publicMediaUrl(key) ??
+      getSignedUrl(
+        this.client,
+        new GetObjectCommand({ Bucket: this.publicBucket, Key: key }),
+        { expiresIn: photoUrlLifetime },
+      )
+    );
   }
 
   async publish(privateKey: string, publicKey: string): Promise<void> {
