@@ -91,7 +91,14 @@ export default function SpotScreen() {
               accessibilityLabel={t('parking.openPhoto', { number: index + 1, total: data.photos.length })}
               onPress={() => router.push({ pathname: '/gallery/[id]', params: { id, photo: photo.id } })}
             >
-              <Image cachePolicy="none" source={photo.thumbnailUrl} onError={refreshPhotoLinks} contentFit="cover" style={photoStyle} />
+              <Image
+                cachePolicy="memory-disk"
+                // Signed links change with every response, the photo itself does not.
+                source={{ uri: photo.thumbnailUrl, cacheKey: `${photo.id}-thumbnail` }}
+                onError={refreshPhotoLinks}
+                contentFit="cover"
+                style={photoStyle}
+              />
             </Pressable>
           ))}
           {canAddPhoto && (

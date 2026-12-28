@@ -1,8 +1,8 @@
 import { MenuView } from '@expo/ui/community/menu';
 import { type Language, languages, useTranslation } from '@bike-parking/i18n';
 import { Image } from 'expo-image';
-import { router } from 'expo-router';
-import { useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
 import { ActivityIndicator, Alert, Linking, Platform, ScrollView, StyleSheet, Text, useColorScheme, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useDispatch, useSelector } from 'react-redux';
@@ -13,6 +13,7 @@ import { LoadError } from '../../features/parking/load-error';
 import { PillButton } from '../../features/parking/pill-button';
 import { usePalette } from '../../lib/appearance';
 import { authClient } from '../../lib/auth-client';
+import { clearImageCache, imageCacheSize } from '../../lib/image-cache';
 import type { LanguageChoice } from '../../lib/language';
 import { canChooseNavigationApp, navigationApps } from '../../lib/navigation';
 import { type AppDispatch, type NavigationChoice, type RootState, setLanguage, setNavigationApp, setTheme, type Theme } from '../../state/store';
@@ -52,19 +53,35 @@ function MenuRow<T extends string>({ label, value, options, onChange }: MenuRowP
 }
 
 export default function SettingsScreen() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const session = authClient.useSession();
   const palette = usePalette();
   const insets = useSafeAreaInsets();
   const dispatch = useDispatch<AppDispatch>();
   const { theme, language, navigationApp } = useSelector((state: RootState) => state.settings);
-  const [pending, setPending] = useState<'logout' | 'remove'>();
+  const [pending, setPending] = useState<'logout' | 'remove' | 'cache'>();
+  const [cacheSize, setCacheSize] = useState<number>();
   const themeOptions = themes.map((value) => ({ value, label: t(`settings.themes.${value}`) }));
   const languageOptions: { value: LanguageChoice; label: string }[] = [
     { value: 'auto', label: t('settings.systemLanguage') },
     ...languageCodes.map((value) => ({ value, label: languages[value] })),
   ];
   const navigationOptions: { value: NavigationChoice; label: string }[] = [{ value: 'ask', label: t('settings.askNavigationApp') }, ...navigationApps];
+
+  // The cache grows while the user looks at photos on other screens.
+  useFocusEffect(useCallback(() => setCacheSize(imageCacheSize()), []));
+
+  async function clearCache() {
+    setPending('cache');
+    try {
+      await clearImageCache();
+    } catch {
+      Alert.alert(t('settings.clearCacheFailed'));
+    } finally {
+      setCacheSize(imageCacheSize());
+      setPending(undefined);
+    }
+  }
 
   async function remove() {
     setPending('remove');
@@ -138,6 +155,15 @@ export default function SettingsScreen() {
           {canChooseNavigationApp && (
             <MenuRow label={t('settings.navigationApp')} value={navigationApp} options={navigationOptions} onChange={(value) => dispatch(setNavigationApp(value))} />
           )}
+        </ListGroup>
+        <ListGroup>
+          <ListRow
+            label={t('settings.clearCache')}
+            value={cacheSize === undefined ? undefined : t('settings.megabytes', { size: new Intl.NumberFormat(i18n.language).format(cacheSize) })}
+            disabled={!!pending || cacheSize === 0}
+            busy={pending === 'cache'}
+            onPress={() => void clearCache()}
+          />
         </ListGroup>
         {legalLinks.length > 0 && (
           <ListGroup title={t('settings.documents')}>

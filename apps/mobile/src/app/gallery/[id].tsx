@@ -15,7 +15,7 @@ import { usePalette } from '../../lib/appearance';
 export default function GalleryScreen() {
   const { t } = useTranslation();
   const { id, photo } = useLocalSearchParams<{ id: string; photo?: string }>();
-  // Every response has new links, so a refetch on opening would load the same photos twice.
+  // The parking screen has just loaded the links, so they are refetched only when they are about to expire.
   const spot = useQuery({ ...spotQueryOptions(apiUrl, id), staleTime: photoUrlStaleTime });
   const palette = usePalette();
 
@@ -82,10 +82,11 @@ function Gallery({ photos, photo, onPhotoError }: { photos: PublicSpot['photos']
         onMomentumScrollEnd={(event) => setIndex(Math.round(event.nativeEvent.contentOffset.x / width))}
         renderItem={({ item, index: itemIndex }) => (
           <Image
-            cachePolicy="none"
+            cachePolicy="memory-disk"
             accessible
             accessibilityLabel={t('photos.ofParkingNumbered', { number: itemIndex + 1 })}
-            source={item.url}
+            // Signed links change with every response, the photo itself does not.
+            source={{ uri: item.url, cacheKey: `${item.id}-full` }}
             onError={onPhotoError}
             contentFit="contain"
             style={{ width, height: '100%' }}
