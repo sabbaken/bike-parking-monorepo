@@ -1,6 +1,6 @@
 {
   "ios": {
-    "NSLocationWhenInUseUsageDescription": "We show your location on the map and check that a new bike parking spot is nearby.",
+    "NSLocationWhenInUseUsageDescription": "We show your location on the map and check that the bike parking spots and photos you add are nearby.",
     "NSCameraUsageDescription": "The camera is used to add a photo of a bike parking spot."
   }
 }

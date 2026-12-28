@@ -8,6 +8,8 @@ export const submissionLimits = {
   // With a worse accuracy the author has to place the marker by hand.
   accuracyMeters: 50,
   duplicateRadiusMeters: 35,
+  // How far from an existing parking its photo can be taken.
+  photoRadiusMeters: 200,
   // Photos of one author on one parking, including the ones sent with a new parking.
   photos: 2,
   // Photos of all authors on one parking.
@@ -35,8 +37,10 @@ export const createParkingSchema = z.object({
 });
 export type CreateParking = z.input<typeof createParkingSchema>;
 
-// Older versions of the app send a photo without a payload.
+// Older versions of the app send a photo without a payload or without a position.
 export const addPhotoSchema = z.object({
+  // Where the author was when they took the photo.
+  position: positionMeasurementSchema.optional(),
   // Skips the moderation. Only for administrators.
   publish: z.boolean().default(false),
 }).default({ publish: false });
@@ -50,6 +54,7 @@ export const submissionError = {
   photoRequired: 'PHOTO_REQUIRED',
   tooManyPhotos: 'TOO_MANY_PHOTOS',
   photoLimit: 'PHOTO_LIMIT_REACHED',
+  tooFar: 'PHOTO_TOO_FAR',
   uploadTooLarge: 'UPLOAD_TOO_LARGE',
   uploadTimedOut: 'UPLOAD_TIMED_OUT',
   invalidPhoto: 'PHOTO_INVALID',

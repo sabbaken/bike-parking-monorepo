@@ -43,6 +43,7 @@ export const moderationQueueSchema = z.object({
   next: z.string().uuid().nullable(),
 });
 
+const submittedPositionSchema = coordinatesSchema.extend({ accuracy: z.number().nonnegative() });
 const reviewPhotoSchema = z.object({
   id: z.string().uuid(),
   author: z.string().nullable(),
@@ -50,6 +51,8 @@ const reviewPhotoSchema = z.object({
   revision,
   hasPrivateImage: z.boolean(),
   public: z.boolean(),
+  // Where the author took the photo. Older photos and the ones sent with a new parking have no record.
+  submittedPosition: submittedPositionSchema.nullable(),
 });
 export const moderationReviewSchema = z.object({
   spot: z.object({
@@ -60,7 +63,7 @@ export const moderationReviewSchema = z.object({
     // Where the author put the parking, before any moderator moved it.
     originalCoordinates: coordinatesSchema,
     // Where the author was. Older spots have no record.
-    submittedPosition: coordinatesSchema.extend({ accuracy: z.number().nonnegative() }).nullable(),
+    submittedPosition: submittedPositionSchema.nullable(),
   }),
   photos: z.array(reviewPhotoSchema),
   nearby: z.array(nearbyParkingSchema),

@@ -5,15 +5,19 @@ import type { MapRegion } from '../../state/store';
 
 export const oldPlaceColor = '#6b7280';
 
-export function meters(a: Coordinates, b: Coordinates) {
-  const distance = distanceMeters(a, b);
+export function formatDistance(distance: number) {
   return distance < 1_000
     ? i18n.t('common.meters', { value: Math.round(distance) })
     : i18n.t('common.kilometers', { value: distance / 1_000 });
 }
 
+export function meters(a: Coordinates, b: Coordinates) {
+  return formatDistance(distanceMeters(a, b));
+}
+
 // The points that a moderator compares. Each has a line in the legend.
-export function reviewPoints({ coordinates, originalCoordinates: original, submittedPosition: author }: ModerationReview['spot']) {
+export function reviewPoints({ spot, photos }: Pick<ModerationReview, 'spot' | 'photos'>, focusedPhoto?: string) {
+  const { coordinates, originalCoordinates: original, submittedPosition: author } = spot;
   const points: (MapPin & { detail?: string })[] = [];
   if (author) {
     points.push({
@@ -35,6 +39,18 @@ export function reviewPoints({ coordinates, originalCoordinates: original, submi
       detail: i18n.t('moderation.points.originalDetail', { distance: meters(original, coordinates) }),
     });
   }
+  // Photos with a decision would only clutter the map, unless the moderator has opened one of them.
+  photos.forEach(({ id, status, submittedPosition: position }, index) => {
+    if (!position || (status !== 'pending' && id !== focusedPhoto)) return;
+    points.push({
+      id,
+      coordinates: { latitude: position.latitude, longitude: position.longitude },
+      label: String(index + 1),
+      title: i18n.t('moderation.points.photo', { number: index + 1 }),
+      color: '#7c3aed',
+      detail: i18n.t('moderation.points.photoDetail', { distance: meters(position, coordinates), accuracy: Math.round(position.accuracy) }),
+    });
+  });
   points.push({ id: 'current', coordinates, label: 'P', title: i18n.t('moderation.points.current'), color: '#1d7a3e' });
   return points;
 }

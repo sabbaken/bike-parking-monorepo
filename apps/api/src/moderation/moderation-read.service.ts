@@ -137,7 +137,10 @@ export class ModerationReadService {
     const [photos, nearby, history] = await Promise.all([
       this.db.query<ModerationReview['photos']>(
         `SELECT p.id, u.nickname AS author, p.status, p.moderation_revision AS revision,
-           (p.private_deleted_at IS NULL) AS "hasPrivateImage", (p.public_key IS NOT NULL) AS public
+           (p.private_deleted_at IS NULL) AS "hasPrivateImage", (p.public_key IS NOT NULL) AS public,
+           CASE WHEN p.submitted_position IS NOT NULL THEN json_build_object(
+             'latitude', ST_Y(p.submitted_position), 'longitude', ST_X(p.submitted_position),
+             'accuracy', p.submitted_accuracy) END AS "submittedPosition"
          FROM parking_photos p LEFT JOIN "user" u ON u.id = p.author_id
          WHERE p.spot_id = $1 AND p.status <> 'deleted' ORDER BY p.created_at, p.id`,
         [id],

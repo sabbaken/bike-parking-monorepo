@@ -12,7 +12,7 @@ We store a session for each sign-in. It may include your IP address and informat
 
 With your permission, the app shows your position on the map. It asks for access only while you are using the app, and you can revoke access in your device settings. To show parking spots, the app sends the coordinates of the visible map area to our server.
 
-When you add a parking spot, the app also sends your position at that moment and its accuracy. Only moderators can see them, and they use them to review the submission. Other users see only the location of the parking spot itself.
+When you add a parking spot or take a photo of an existing one, the app also sends your position at that moment and its accuracy. Only moderators can see them, and they use them to review the submission. Other users see only the location of the parking spot itself.
 
 ## Photos
 
@@ -34,7 +34,7 @@ Our hosting and file storage providers process data on our behalf. When you use 
 
 You can delete your account in the app settings. This also deletes your profile data and sessions. Your photos and any parking spots still under review are hidden immediately, and the photo files are then deleted in the background.
 
-Published parking spots stay on the map with no link to your account. We delete the record of your own position that was saved when you added them.
+Published parking spots stay on the map with no link to your account. We delete the records of your own position that were saved when you added parking spots and photos.
 
 ## Cookies on the website
 

@@ -1,20 +1,23 @@
 import { submissionLimits } from '@bike-parking/contracts';
 import { useTranslation } from '@bike-parking/i18n';
-import { addPhotoMutationOptions, ApiError, moderationKeys, parkingKeys } from '@bike-parking/queries';
+import { addPhotoMutationOptions, ApiError, moderationKeys, parkingKeys, spotQueryOptions } from '@bike-parking/queries';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { randomUUID } from 'expo-crypto';
 import { File } from 'expo-file-system';
 import { Image } from 'expo-image';
+import * as Location from 'expo-location';
 import { router, useIsFocused, useLocalSearchParams, usePreventRemove } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, AppState, Linking, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Alert, AppState, Linking, Platform, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useDispatch, useSelector } from 'react-redux';
 import { maxFontScale, WelcomeButton, welcomeBackground } from '../features/auth/welcome-layout';
 import { isActiveAdmin } from '../features/moderation/access';
+import { formatDistance } from '../features/moderation/review-points';
 import { deleteDraftPhoto, photoForm } from '../features/submissions/draft-files';
+import { checkPhotoLocation, type PhotoLocation } from '../features/submissions/photo-location';
 import { submissionMessage } from '../features/submissions/submission-labels';
 import { apiUrl } from '../lib/api-url';
 import { authClient, sessionHeaders } from '../lib/auth-client';
@@ -45,6 +48,11 @@ export default function ParkingCameraScreen() {
   const captureLock = useRef(false);
   const uploadKey = useRef<string | undefined>(undefined);
   const uploadLock = useRef(false);
+  // Only for a photo of an existing parking. Until the check is over there is no value.
+  const [location, setLocation] = useState<PhotoLocation>();
+  const locationCheck = useRef<Promise<PhotoLocation> | undefined>(undefined);
+  // The check may fail before the camera returns the photo.
+  const captureRejected = useRef(false);
   const queryClient = useQueryClient();
   const upload = useMutation(addPhotoMutationOptions(apiUrl, sessionHeaders));
   const [sending, setSending] = useState(false);
@@ -71,15 +79,68 @@ export default function ParkingCameraScreen() {
     return () => sub.remove();
   }, [getPermission]);
 
+  const checkLocation = useCallback((id: string, askPermission: boolean) => {
+    const check = checkPhotoLocation(
+      async () => (await queryClient.ensureQueryData(spotQueryOptions(apiUrl, id))).coordinates,
+      askPermission,
+    );
+    locationCheck.current = check;
+    void check.then((result) => {
+      if (!mounted.current || locationCheck.current !== check) return;
+      setLocation(result);
+      if (result.status === 'ok') return;
+      captureRejected.current = true;
+      if (!pendingPhoto.current) return;
+      // The photo was taken in a wrong or unknown place.
+      deleteDraftPhoto(pendingPhoto.current);
+      pendingPhoto.current = undefined;
+      setPhoto(undefined);
+    });
+    return check;
+  }, [queryClient]);
+
+  useEffect(() => {
+    if (spot) void checkLocation(spot, true);
+  }, [checkLocation, spot]);
+
+  // The user may come back from the settings or walk up to the parking.
+  const locationBlocked = !!location && location.status !== 'ok';
+  useEffect(() => {
+    if (!spot || !locationBlocked) return;
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') void checkLocation(spot, false);
+    });
+    return () => sub.remove();
+  }, [checkLocation, locationBlocked, spot]);
+
+  async function fixLocation(id: string) {
+    try {
+      if (location?.status === 'off') {
+        if (Platform.OS !== 'android') return await Linking.openSettings();
+        // Rejects when the user leaves the location off.
+        await Location.enableNetworkProviderAsync().catch(() => undefined);
+      } else if (location?.status === 'denied' && !(await Location.getForegroundPermissionsAsync()).canAskAgain) {
+        return await Linking.openSettings();
+      }
+      setLocation(undefined);
+      void checkLocation(id, true);
+    } catch {
+      Alert.alert(t('camera.settingsFailed'));
+    }
+  }
+
   async function capture() {
     if (captureLock.current || !ready || !available) return;
     captureLock.current = true;
     setCapturing(true);
     try {
+      // The user may have moved since the camera was opened. The check may take a few seconds, so the photo doesn't wait for it.
+      captureRejected.current = false;
+      if (spot) void checkLocation(spot, false);
       const image = await camera.current?.takePictureAsync({ quality: 0.8, imageType: 'jpg', exif: false });
       if (!image) return;
       const captured = { uri: image.uri };
-      if (!mounted.current || (!spot && store.getState().parkingDraft?.key !== draftKey)) {
+      if (!mounted.current || captureRejected.current || (!spot && store.getState().parkingDraft?.key !== draftKey)) {
         deleteDraftPhoto(captured);
         return;
       }
@@ -113,7 +174,14 @@ export default function ParkingCameraScreen() {
     uploadLock.current = true;
     setSending(true);
     try {
-      await upload.mutateAsync({ id, key, form: photoForm({ publish }, pendingPhoto.current) });
+      const checked = await locationCheck.current;
+      // The screen already explains the problem instead of showing the photo.
+      if (checked?.status !== 'ok' || !pendingPhoto.current) {
+        uploadLock.current = false;
+        setSending(false);
+        return;
+      }
+      await upload.mutateAsync({ id, key, form: photoForm({ position: checked.position, publish }, pendingPhoto.current) });
       void queryClient.invalidateQueries({ queryKey: parkingKeys.all });
       if (admin) void queryClient.invalidateQueries({ queryKey: moderationKeys.all });
       if (publish) setTimeout(() => void queryClient.invalidateQueries({ queryKey: parkingKeys.all }), publicationMs);
@@ -149,6 +217,29 @@ export default function ParkingCameraScreen() {
     pendingPhoto.current = undefined;
     if (replaced) deleteDraftPhoto(replaced);
     router.back();
+  }
+
+  if (spot && location?.status !== 'ok') {
+    const problem = location?.status;
+    return (
+      <View style={[styles.screen, styles.permission, { paddingTop: insets.top, paddingBottom: insets.bottom + 28 }]}>
+        <StatusBar style="light" />
+        {!location && <ActivityIndicator color="#fff" />}
+        <Text maxFontSizeMultiplier={maxFontScale} style={styles.message}>
+          {!location ? t('camera.location.checking')
+            : location.status === 'far'
+              ? t('camera.location.far', { distance: formatDistance(location.distance), limit: submissionLimits.photoRadiusMeters })
+              : t(`camera.location.${location.status}`)}
+        </Text>
+        {problem && (
+          <WelcomeButton
+            label={problem === 'off' ? t('camera.location.turnOn') : problem === 'denied' ? t('common.allowAccess') : t('common.retry')}
+            onPress={() => void fixLocation(spot)}
+          />
+        )}
+        <BarButton label={t('common.cancel')} onPress={() => router.back()} />
+      </View>
+    );
   }
 
   if (!available || !permission?.granted) {

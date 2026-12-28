@@ -1,6 +1,7 @@
 import {
   addPhotoSchema,
   createParkingSchema,
+  distanceMeters,
   positionError,
   submissionError,
   submissionLimits,
@@ -330,13 +331,21 @@ export class ParkingSubmissionsService
     const parsed = addPhotoSchema.safeParse(payload);
     if (!parsed.success)
       throw new BadRequestException({ code: submissionError.invalidInput });
-    const { publish } = parsed.data;
+    const { position, publish } = parsed.data;
     const requireAccess = async (manager?: EntityManager) => {
       const { canAdd } = await this.photoAccess(authorId, spotId, manager);
       if (!canAdd)
         throw new ConflictException({ code: submissionError.photoLimit });
     };
     await requireAccess();
+    if (position) {
+      const [spot]: Coordinates[] = await this.db.query(
+        'SELECT ST_Y(location) AS latitude, ST_X(location) AS longitude FROM parking_spots WHERE id = $1',
+        [spotId],
+      );
+      if (distanceMeters(spot, position) > submissionLimits.photoRadiusMeters)
+        throw new BadRequestException({ code: submissionError.tooFar });
+    }
     const [{ full, thumbnail, placeholder }] = await this.storePhotos(
       attemptId,
       photos,
@@ -353,9 +362,19 @@ export class ParkingSubmissionsService
       );
       await requireAccess(manager);
       const [{ id }]: { id: string }[] = await manager.query(
-        `INSERT INTO parking_photos (spot_id, author_id, private_key, private_thumbnail_key, placeholder)
-         VALUES ($1,$2,$3,$4,$5) RETURNING id`,
-        [spotId, authorId, full, thumbnail, placeholder],
+        `INSERT INTO parking_photos
+          (spot_id, author_id, private_key, private_thumbnail_key, placeholder, submitted_position, submitted_accuracy)
+         VALUES ($1,$2,$3,$4,$5, ST_SetSRID(ST_Point($6, $7), 4326), $8) RETURNING id`,
+        [
+          spotId,
+          authorId,
+          full,
+          thumbnail,
+          placeholder,
+          position?.longitude ?? null,
+          position?.latitude ?? null,
+          position?.accuracy ?? null,
+        ],
       );
       if (publish)
         await this.approvePhotos(manager, [id], authorId, author.nickname);

@@ -10,7 +10,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { isActiveAdmin } from '../../features/moderation/access';
 import { AuthorCard } from '../../features/moderation/author-card';
 import { decisionLabel, reviewReason, type Decision } from '../../features/moderation/labels';
-import { regionOf, reviewPoints } from '../../features/moderation/review-points';
+import { meters, regionOf, reviewPoints } from '../../features/moderation/review-points';
 import { ReviewImage, useImageHeaders } from '../../features/moderation/review-image';
 import { NativeParkingMap } from '../../features/map/native-map';
 import { ListGroup, ListRow } from '../../features/parking/list-group';
@@ -97,7 +97,7 @@ export default function ModerationReviewScreen() {
     ? ['publish', 'reject']
     : spot.status === 'published' ? ['archive'] : spot.status === 'archived' ? ['restore'] : ['reopen'];
   const editable = spot.status === 'pending' || spot.status === 'published';
-  const points = reviewPoints(spot);
+  const points = reviewPoints(detail.data, focusedPhoto);
   const visiblePhotos = focusedPhoto
     ? [...photos].sort((a, b) => Number(b.id === focusedPhoto) - Number(a.id === focusedPhoto))
     : photos;
@@ -256,6 +256,14 @@ function PhotoCard({ photo, index, spot, headers, disabled, onPreview, onDecisio
       <StatusBadge status={photo.status} label={t(`status.photo.${photo.status}`)} />
       <View>
         <Text maxFontSizeMultiplier={2} style={[styles.detail, { color: palette.secondary }]}>{t('moderation.author', { name: photo.author ?? t('moderation.deletedAccount') })}</Text>
+        {photo.submittedPosition && (
+          <Text maxFontSizeMultiplier={2} style={[styles.detail, { color: palette.secondary }]}>
+            {t('moderation.photoPosition', {
+              distance: meters(photo.submittedPosition, spot.coordinates),
+              accuracy: Math.round(photo.submittedPosition.accuracy),
+            })}
+          </Text>
+        )}
         {photo.status === 'approved' && (photo.public || photo.hasPrivateImage) && (
           <Text maxFontSizeMultiplier={2} style={[styles.detail, { color: palette.secondary }]}>
             {photo.public ? t('moderation.inGallery') : t('moderation.awaitingPublication')}
