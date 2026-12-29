@@ -13,12 +13,12 @@ import {
   nearbyParkingQueryOptions,
   parkingKeys,
 } from '@bike-parking/queries';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { randomUUID } from 'expo-crypto';
 import { Image } from 'expo-image';
 import * as Location from 'expo-location';
 import { router, usePreventRemove } from 'expo-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, AppState, Pressable, ScrollView, StyleSheet, Switch, Text, View, type ScrollViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useDispatch, useSelector } from 'react-redux';
@@ -36,7 +36,7 @@ import { beginDraft, choosePoint, discardDraft, needsManualPoint, recordPosition
 import { store, type RootState } from '../state/store';
 import { showToast } from '../state/toast';
 
-const cameraIcon = require('../../assets/camera-plus.svg');
+const cameraIcon = require('../../assets/camera.svg');
 
 interface Notice {
   text: string;
@@ -61,7 +61,6 @@ export default function AddParkingScreen() {
   const draft = useSelector((state: RootState) => state.parkingDraft);
   const draftKey = draft?.ownerId === userId ? draft?.key : undefined;
   const [lastNotice, setNotice] = useState<Notice>();
-  const [duplicatePoint, setDuplicatePoint] = useState<Coordinates>();
   const [measuring, setMeasuring] = useState(false);
   const [sending, setSending] = useState(false);
   const [closing, setClosing] = useState(false);
@@ -76,10 +75,7 @@ export default function AddParkingScreen() {
   const publish = admin && publishNow;
   const sessionId = session.data?.session.id;
   const notice = lastNotice?.sessionId && lastNotice.sessionId !== sessionId ? undefined : lastNotice;
-  const showNearby = !!duplicatePoint && !!draft?.coordinates
-    && distanceMeters(duplicatePoint, draft.coordinates) < 0.5;
   const nearbyOptions = nearbyParkingQueryOptions(apiUrl, userId ?? '', draft?.coordinates ?? null, sessionHeaders);
-  const nearby = useQuery({ ...nearbyOptions, enabled: false });
   const create = useMutation(createParkingMutationOptions(apiUrl, sessionHeaders));
   const needsPoint = needsManualPoint(draft);
   const busy = sending || measuring;
@@ -170,13 +166,12 @@ export default function AddParkingScreen() {
   function choose(coordinates: Coordinates) {
     if (submissionLock.current || !draft?.coordinates) return;
     if (distanceMeters(draft.coordinates, coordinates) < 0.5) return;
-    setDuplicatePoint(undefined);
     dispatch(choosePoint({ coordinates, moved: true }));
   }
 
-  async function submit(allowDuplicate = false) {
+  async function submit() {
     if (!draft?.coordinates || !draft.photos.length || submissionLock.current || !userId) return;
-    const { key, coordinates, photos } = draft;
+    const { key, coordinates, photos, newSpot: allowDuplicate } = draft;
     submissionLock.current = true;
     setSending(true);
     setNotice(undefined);
@@ -190,13 +185,10 @@ export default function AddParkingScreen() {
         setNotice(positionNotice(problem));
         return;
       }
-      if (needsManualPoint(store.getState().parkingDraft)) {
-        setDuplicatePoint(undefined);
-        return;
-      }
+      if (needsManualPoint(store.getState().parkingDraft)) return;
 
       if (!allowDuplicate && (await queryClient.fetchQuery(nearbyOptions)).spots.length) {
-        setDuplicatePoint(coordinates);
+        router.push('/nearby-spots');
         return;
       }
 
@@ -222,8 +214,9 @@ export default function AddParkingScreen() {
       router.dismissTo('/');
     } catch (error) {
       if (error instanceof ApiError && error.code === submissionError.duplicate) {
-        setDuplicatePoint(coordinates);
-        void nearby.refetch();
+        // The list loaded before the submission is out of date.
+        queryClient.removeQueries({ queryKey: nearbyOptions.queryKey });
+        router.push('/nearby-spots');
         return;
       }
       const message = error instanceof ApiError ? submissionMessage(error.code) : undefined;
@@ -246,6 +239,15 @@ export default function AddParkingScreen() {
     }
   }
 
+  // The sheet with the nearby spots only records the answer, the form sends itself.
+  const newSpot = !!draft?.newSpot;
+  const previousNewSpot = useRef(newSpot);
+  const submitNewSpot = useEffectEvent(() => { void submit(); });
+  useEffect(() => {
+    if (newSpot && !previousNewSpot.current) submitNewSpot();
+    previousNewSpot.current = newSpot;
+  }, [newSpot]);
+
   const card = [styles.card, { backgroundColor: palette.surface }];
   const text = [styles.text, { color: palette.text }];
   const hint = [styles.hint, { color: palette.secondary }];
@@ -260,7 +262,7 @@ export default function AddParkingScreen() {
         confirm={{
           label: t('common.send'),
           icon: 'arrow.up',
-          disabled: busy || showNearby || needsPoint || !draft?.coordinates || !draft.photos.length || !userId,
+          disabled: busy || needsPoint || !draft?.coordinates || !draft.photos.length || !userId,
           busy: sending,
           onPress: () => void submit(),
         }}
@@ -300,7 +302,7 @@ export default function AddParkingScreen() {
         ) : form && (
           <>
             {form.coordinates && <Text maxFontSizeMultiplier={2} style={[hint, styles.mapHint]}>{t('submission.mapHint')}</Text>}
-            {!sending && !showNearby && (needsPoint || !!notice || (canMeasure && !measuring)) && (
+            {!sending && (needsPoint || !!notice || (canMeasure && !measuring)) && (
               <View style={card}>
                 {(notice || needsPoint) && (
                   <Text maxFontSizeMultiplier={2} accessibilityLiveRegion="polite" style={text}>
@@ -317,34 +319,15 @@ export default function AddParkingScreen() {
                 )}
               </View>
             )}
-            {showNearby && (
-              <View style={card}>
-                <Text maxFontSizeMultiplier={2} accessibilityRole="header" accessibilityLiveRegion="polite" style={[styles.cardTitle, { color: palette.text }]}>{t('submission.nearbyTitle')}</Text>
-                {nearby.isFetching && <ActivityIndicator color={palette.secondary} />}
-                {nearby.isError && <PillButton label={t('submission.refreshNearby')} onPress={() => void nearby.refetch()} />}
-                {nearby.data?.spots.map((spot) => (
-                  <Pressable
-                    key={spot.id}
-                    accessibilityRole="button"
-                    onPress={() => router.push({ pathname: '/parking/[id]', params: { id: spot.id } })}
-                    style={styles.nearbyLink}
-                  >
-                    <Text maxFontSizeMultiplier={2} style={[styles.text, { color: palette.accent }]}>{t('submission.nearbySpot', { number: spot.number, distance: Math.round(spot.distanceMeters) })}</Text>
-                  </Pressable>
-                ))}
-                <PillButton label={t('submission.notDuplicate')} disabled={busy || !nearby.data?.spots.length} onPress={() => void submit(true)} />
-                <PillButton label={t('submission.backToDraft')} secondary disabled={sending} onPress={() => setDuplicatePoint(undefined)} />
-              </View>
-            )}
             <View style={styles.section}>
               {form.photos.length === 0 ? (
-                <PillButton label={t('parking.addPhoto')} icon={cameraIcon} disabled={sending} onPress={() => router.push('/parking-camera')} />
+                <PillButton label={t('camera.capture')} icon={cameraIcon} disabled={sending} onPress={() => router.push('/parking-camera')} />
               ) : (
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.photoRow} contentContainerStyle={styles.photos}>
                   {form.photos.length < submissionLimits.photos && (
                     <Pressable
                       accessibilityRole="button"
-                      accessibilityLabel={t('parking.addPhoto')}
+                      accessibilityLabel={t('camera.capture')}
                       disabled={sending}
                       onPress={() => router.push('/parking-camera')}
                       style={({ pressed }) => [styles.photo, styles.addPhoto, { backgroundColor: palette.text, opacity: sending ? 0.5 : pressed ? 0.8 : 1 }]}
@@ -414,10 +397,8 @@ const styles = StyleSheet.create({
   publish: { flexDirection: 'row', alignItems: 'center' },
   publishLabel: { flex: 1 },
   card: { borderRadius: 16, padding: 16, gap: 12 },
-  cardTitle: { fontSize: 17, fontWeight: '600' },
   text: { fontSize: 16, lineHeight: 22 },
   centered: { textAlign: 'center' },
-  nearbyLink: { minHeight: 44, justifyContent: 'center' },
   photoRow: { marginHorizontal: -16 },
   photos: { gap: 8, paddingHorizontal: 16 },
   photo: { width: 113, height: 96, borderRadius: 12 },

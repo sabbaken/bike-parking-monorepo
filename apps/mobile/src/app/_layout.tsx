@@ -60,6 +60,13 @@ function Navigator() {
           presentation: 'modal',
           ...nativeHeader,
         }} />
+        <Stack.Screen name="nearby-spots" options={{
+          presentation: 'formSheet',
+          headerShown: false,
+          sheetAllowedDetents: 'fitToContents',
+          sheetGrabberVisible: true,
+          sheetCornerRadius: Platform.OS === 'android' ? 16 : undefined,
+        }} />
         <Stack.Screen name="report" options={{ presentation: 'modal', ...nativeHeader }} />
         <Stack.Screen name="parking-camera" options={{
           presentation: 'fullScreenModal',

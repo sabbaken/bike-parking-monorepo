@@ -12,6 +12,8 @@ export interface ParkingDraft {
   position: PositionMeasurement | null;
   // The author has placed the marker by hand.
   moved: boolean;
+  // The author has confirmed that this is none of the nearby spots.
+  newSpot: boolean;
   photos: DraftPhoto[];
   dirty: boolean;
   mapRevision: number;
@@ -34,7 +36,7 @@ const draft = createSlice({
   initialState: null as ParkingDraft | null,
   reducers: {
     beginDraft(_state, { payload }: PayloadAction<Pick<ParkingDraft, 'key' | 'ownerId'>>) {
-      return { ...payload, coordinates: null, position: null, moved: false, photos: screenshotPhotos, dirty: false, mapRevision: 0 };
+      return { ...payload, coordinates: null, position: null, moved: false, newSpot: false, photos: screenshotPhotos, dirty: false, mapRevision: 0 };
     },
     discardDraft() {
       return null;
@@ -48,6 +50,7 @@ const draft = createSlice({
       if ((!state.coordinates || improved) && payload.position) {
         const { latitude, longitude } = payload.position;
         state.coordinates = { latitude, longitude };
+        state.newSpot = false;
         state.mapRevision++;
       }
     },
@@ -56,8 +59,12 @@ const draft = createSlice({
       if (state.coordinates && distanceMeters(state.coordinates, payload.coordinates) < 0.5) return;
       state.coordinates = payload.coordinates;
       state.moved = payload.moved;
+      state.newSpot = false;
       state.dirty = true;
       if (payload.recenter) state.mapRevision++;
+    },
+    confirmNewSpot(state) {
+      if (state) state.newSpot = true;
     },
     confirmPhoto(state, { payload }: PayloadAction<{ key: string; photo: DraftPhoto; replace?: number }>) {
       if (!state || state.key !== payload.key) return;
@@ -74,5 +81,5 @@ const draft = createSlice({
   },
 });
 
-export const { beginDraft, discardDraft, recordPosition, choosePoint, confirmPhoto, removePhoto } = draft.actions;
+export const { beginDraft, discardDraft, recordPosition, choosePoint, confirmNewSpot, confirmPhoto, removePhoto } = draft.actions;
 export const parkingDraftReducer = draft.reducer;
