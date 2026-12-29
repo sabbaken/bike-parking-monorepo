@@ -19,8 +19,10 @@ import { authClient } from '../../lib/auth-client';
 import { requestLocation, showLocationUnavailable } from '../../lib/location';
 import { saveRegion, type RootState } from '../../state/store';
 
-// Keeps the map provider's logo and legal link visible between the button and the tab bar.
+// Room for the map provider's logo and legal link: above the add button on iOS, below it on Android.
 const attributionGap = 32;
+const addButtonBottom = Platform.OS === 'ios' ? 12 : attributionGap;
+const addButtonHeight = 50;
 // Roughly 2–4 km across a phone screen. Parkings are not requested or shown when the map is zoomed out further.
 const minParkingZoom = 13;
 // Every launch opens the user's position with this zoom. The API stops grouping parkings from it.
@@ -47,6 +49,8 @@ export default function MapScreen() {
   const [hasLocation, setHasLocation] = useState(false);
   const [following, setFollowing] = useState(false);
   const [centering, setCentering] = useState(false);
+  // Large text makes the button taller.
+  const [addHeight, setAddHeight] = useState(addButtonHeight);
   const mapRef = useRef<NativeMapRef>(null);
   const gestureVersion = useRef(0);
   const follow = useRef<Follow | null>(null);
@@ -226,6 +230,7 @@ export default function MapScreen() {
         onCameraMove={onCameraMove}
         onGesture={onGesture}
         hasLocation={hasLocation}
+        bottomPadding={addButtonBottom + addHeight}
       />
       {toast ? <Toast message={toast} top={insets.top + 6} /> : zoomedOut ? (
         <View pointerEvents="none" style={[styles.hintPlace, { top: insets.top + 6 }]}>
@@ -238,7 +243,7 @@ export default function MapScreen() {
           <Text style={{ color: palette.text }}>{t('map.updateFailed')}</Text>
         </Pressable>
       )}
-      <View style={[styles.actions, { bottom: tabBarInset + attributionGap }]} pointerEvents="box-none">
+      <View style={[styles.actions, { bottom: tabBarInset + addButtonBottom }]} pointerEvents="box-none">
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={t('location.mine')}
@@ -249,7 +254,7 @@ export default function MapScreen() {
         >
           <Image source={require('../../../assets/location-arrow.svg')} style={styles.icon} />
         </Pressable>
-        <Pressable accessibilityRole="button" onPress={addParking} style={styles.add}>
+        <Pressable accessibilityRole="button" onPress={addParking} onLayout={(event) => setAddHeight(event.nativeEvent.layout.height)} style={styles.add}>
           <View style={styles.addIcon}>
             <Image source={require('../../../assets/plus.svg')} style={styles.icon} />
           </View>
@@ -262,9 +267,9 @@ export default function MapScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  actions: { position: 'absolute', left: 20, right: 20, gap: 20 },
+  actions: { position: 'absolute', left: 20, right: 20, gap: Platform.OS === 'ios' ? attributionGap : 20 },
   location: { alignSelf: 'flex-end', marginRight: 6, width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-  add: { backgroundColor: '#111', minHeight: 50, borderRadius: 25, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 52, paddingVertical: 10 },
+  add: { backgroundColor: '#111', minHeight: addButtonHeight, borderRadius: 25, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 52, paddingVertical: 10 },
   addIcon: { position: 'absolute', left: 20, top: 0, bottom: 0, justifyContent: 'center' },
   icon: { width: 20, height: 20 },
   addLabel: { color: '#fff', fontSize: 16, fontWeight: '600', letterSpacing: 0.3, textAlign: 'center' },

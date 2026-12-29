@@ -105,6 +105,34 @@ index 41fb7add6519b0eb91b02ebefb1538d8fdeeab0b..a3170206900bb3462d4dbd841367bff2
      }
    }
  }
+diff --git a/build/apple/AppleMaps.types.d.ts b/build/apple/AppleMaps.types.d.ts
+index 7bfb3041a6022c4bb5c36c64a4f45faae48348cd..f33cdcedf28cdc14ddc21e378e164b56a4b0c6cf 100644
+--- a/build/apple/AppleMaps.types.d.ts
++++ b/build/apple/AppleMaps.types.d.ts
+@@ -443,6 +443,11 @@ export type AppleMapsViewProps = {
+      * The `MapUiSettings` to be used for UI-specific settings on the map.
+      */
+     uiSettings?: AppleMapsUISettings;
++
++    /**
++     * The height covered at the bottom of the map. The logo and the legal link are placed above it.
++     */
++    bottomPadding?: number;
+     /**
+      * The properties for the map.
+      */
+diff --git a/ios/AppleMapsView.swift b/ios/AppleMapsView.swift
+index 3b718c64fdee51c7061fa30c53502a9fb4d5329a..7652f34cc550ba8241b2b36acbad10634186d706 100644
+--- a/ios/AppleMapsView.swift
++++ b/ios/AppleMapsView.swift
+@@ -14,6 +14,7 @@ class AppleMapsViewProps: ExpoSwiftUI.ViewProps {
+   @Field var uiSettings: MapUISettings = MapUISettings()
+   @Field var properties: MapProperties = MapProperties()
+   @Field var colorScheme: MapColorScheme = .automatic
++  @Field var bottomPadding: Double = 0
+   let onMapClick = EventDispatcher()
+   let onMarkerClick = EventDispatcher()
+   let onAnnotationClick = EventDispatcher()
 diff --git a/ios/AppleMapsViewState.swift b/ios/AppleMapsViewState.swift
 index 08a9e32ccf2808c6baef49a6e5a5e348a8756a60..eeb495cd0afd0ede5cd53d1026f9c5e02041328c 100644
 --- a/ios/AppleMapsViewState.swift
@@ -176,7 +204,7 @@ index 08a9e32ccf2808c6baef49a6e5a5e348a8756a60..eeb495cd0afd0ede5cd53d1026f9c5e0
 +  }
 +}
 diff --git a/ios/AppleMapsViewiOS17.swift b/ios/AppleMapsViewiOS17.swift
-index 64fccc3c67d87d717d01424d54519ab7bb204cee..e68904b27526c418102b74cf9ceff53335d61ee2 100644
+index 64fccc3c67d87d717d01424d54519ab7bb204cee..91016a0d71443e4c8ac46a14cc19c409abd660c7 100644
 --- a/ios/AppleMapsViewiOS17.swift
 +++ b/ios/AppleMapsViewiOS17.swift
 @@ -75,7 +75,8 @@ struct AppleMapsViewiOS17: View, AppleMapsViewProtocol {
@@ -200,10 +228,12 @@ index 64fccc3c67d87d717d01424d54519ab7bb204cee..e68904b27526c418102b74cf9ceff533
            }
          }
  
-@@ -125,6 +130,9 @@ struct AppleMapsViewiOS17: View, AppleMapsViewProtocol {
+@@ -125,6 +130,11 @@ struct AppleMapsViewiOS17: View, AppleMapsViewProtocol {
            MapUserLocationButton()
          }
        }
++      // Lifts the Apple Maps logo and the legal link, the map itself still fills the view.
++      .safeAreaPadding(.bottom, props.bottomPadding)
 +      .onChange(of: props.annotations, initial: true) { _, annotations in
 +        state.updateAnnotations(annotations)
 +      }
@@ -211,7 +241,7 @@ index 64fccc3c67d87d717d01424d54519ab7bb204cee..e68904b27526c418102b74cf9ceff533
          state.mapCameraPosition = convertToMapCamera(position: newValue)
        }
 diff --git a/ios/AppleMapsViewiOS18.swift b/ios/AppleMapsViewiOS18.swift
-index 031713e0326bcf7c5e75883114c54f959dacdf12..53eebb62d6673a5489177cc9a2b1b916746a2367 100644
+index 031713e0326bcf7c5e75883114c54f959dacdf12..cb505c0fcf2a630d70272131660735bb5b51836d 100644
 --- a/ios/AppleMapsViewiOS18.swift
 +++ b/ios/AppleMapsViewiOS18.swift
 @@ -161,7 +161,8 @@ struct AppleMapsViewiOS18: View, AppleMapsViewProtocol {
@@ -235,10 +265,12 @@ index 031713e0326bcf7c5e75883114c54f959dacdf12..53eebb62d6673a5489177cc9a2b1b916
            }
            .tag(MapSelection(annotation.mapItem))
          }
-@@ -286,6 +291,9 @@ struct AppleMapsViewiOS18: View, AppleMapsViewProtocol {
+@@ -286,6 +291,11 @@ struct AppleMapsViewiOS18: View, AppleMapsViewProtocol {
            MapUserLocationButton()
          }
        }
++      // Lifts the Apple Maps logo and the legal link, the map itself still fills the view.
++      .safeAreaPadding(.bottom, props.bottomPadding)
 +      .onChange(of: props.annotations, initial: true) { _, annotations in
 +        state.updateAnnotations(annotations)
 +      }
@@ -304,3 +336,19 @@ index b1bdee1319481da0c1c13eea2ab767eb52bea86d..4f1cbfd050cb562fedccb5cf03d7e90b
 +      .onAppear { shown = true }
 +  }
 +}
+diff --git a/src/apple/AppleMaps.types.ts b/src/apple/AppleMaps.types.ts
+index e54f39561f90129a0f637848c7782bba0b263e94..7f582da9689997b63cbfcf17eedb44f8f9d9d26b 100644
+--- a/src/apple/AppleMaps.types.ts
++++ b/src/apple/AppleMaps.types.ts
+@@ -518,6 +518,11 @@ export type AppleMapsViewProps = {
+    */
+   uiSettings?: AppleMapsUISettings;
+ 
++  /**
++   * The height covered at the bottom of the map. The logo and the legal link are placed above it.
++   */
++  bottomPadding?: number;
++
+   /**
+    * The properties for the map.
+    */

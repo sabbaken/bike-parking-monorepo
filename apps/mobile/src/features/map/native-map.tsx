@@ -40,6 +40,8 @@ interface NativeMapProps {
   onCameraMove?: (event: CameraChange) => void;
   onGesture?: () => void;
   hasLocation?: boolean;
+  // iOS only: the height covered by controls. The Apple Maps logo and legal link are placed above it.
+  bottomPadding?: number;
 }
 
 const noMarkers: MapMarker[] = [];
@@ -115,6 +117,7 @@ export function NativeParkingMap({
   onCameraMove,
   onGesture,
   hasLocation = false,
+  bottomPadding = 0,
 }: NativeMapProps) {
   const { t } = useTranslation();
   const palette = usePalette();
@@ -186,6 +189,7 @@ export function NativeParkingMap({
         <AppleMaps.View
           ref={apple}
           style={styles.map}
+          bottomPadding={bottomPadding}
           cameraPosition={initial}
           properties={{ isMyLocationEnabled: hasLocation }}
           uiSettings={{ myLocationButtonEnabled: false, togglePitchEnabled: false }}
