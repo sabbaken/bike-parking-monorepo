@@ -1,6 +1,6 @@
 import {
   moderationFilterSchema,
-  moderationKindSchema,
+  moderationQueueKindSchema,
   photoDecisionSchema,
   spotDecisionSchema,
   userStatusRequestSchema,
@@ -46,7 +46,7 @@ export class ModerationController {
     @Query('before', new ParseUUIDPipe({ optional: true })) before?: string,
     @Query('author', new ParseUUIDPipe({ optional: true })) author?: string,
   ) {
-    const kindResult = moderationKindSchema.safeParse(kind ?? 'spot');
+    const kindResult = moderationQueueKindSchema.safeParse(kind ?? 'spot');
     const filterResult = moderationFilterSchema.safeParse(filter ?? 'pending');
     if (!kindResult.success || !filterResult.success) throw invalid();
     return this.read.queue(
@@ -55,6 +55,12 @@ export class ModerationController {
       before ?? null,
       author ?? null,
     );
+  }
+
+  @Header('Cache-Control', 'private, no-store')
+  @Get('summary')
+  summary() {
+    return this.read.summary();
   }
 
   @Header('Cache-Control', 'private, no-store')
@@ -114,5 +120,15 @@ export class ModerationController {
     const decision = photoDecisionSchema.safeParse(body);
     if (!decision.success) throw invalid();
     return this.decide.photo(id, decision.data, session.user);
+  }
+
+  @Header('Cache-Control', 'private, no-store')
+  @Post('report/:id/resolve')
+  @HttpCode(200)
+  resolveReport(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Session() session: BikeParkingSession,
+  ) {
+    return this.decide.resolveReport(id, session.user);
   }
 }

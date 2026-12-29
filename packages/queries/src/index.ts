@@ -12,5 +12,6 @@ export function healthQueryOptions(baseUrl: string) {
 export * from './api';
 export * from './parking';
 export * from './submissions';
+export * from './reports';
 export * from './moderation';
 export * from './leaderboard';

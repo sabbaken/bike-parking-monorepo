@@ -11,6 +11,7 @@ import { useSelector } from 'react-redux';
 import { isActiveAdmin } from '../../features/moderation/access';
 import { LoadError } from '../../features/parking/load-error';
 import { PillButton } from '../../features/parking/pill-button';
+import { useReport } from '../../features/reports/use-report';
 import { apiUrl } from '../../lib/api-url';
 import { usePalette } from '../../lib/appearance';
 import { authClient, sessionHeaders } from '../../lib/auth-client';
@@ -30,6 +31,7 @@ export default function SpotScreen() {
   const admin = isActiveAdmin(session.data?.user);
   const photoAccess = useQuery({ ...photoAccessQueryOptions(apiUrl, userId ?? '', id, sessionHeaders), enabled: !!userId });
   const navigationApp = useSelector((state: RootState) => state.settings.navigationApp);
+  const report = useReport();
   const palette = usePalette();
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
@@ -138,6 +140,16 @@ export default function SpotScreen() {
           />
         </View>
       )}
+      {data && (
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => report(id)}
+          style={({ pressed }) => [styles.report, pressed && styles.pressed]}
+        >
+          <Image source={require('../../../assets/flag.svg')} tintColor={palette.secondary} style={styles.reportIcon} />
+          <Text maxFontSizeMultiplier={2} style={[styles.reportLabel, { color: palette.secondary }]}>{t('report.open')}</Text>
+        </Pressable>
+      )}
     </ScrollView>
   );
 }
@@ -158,5 +170,8 @@ const styles = StyleSheet.create({
   photo: { aspectRatio: 4 / 5, borderRadius: 12 },
   addPhoto: { alignItems: 'center', justifyContent: 'center' },
   addIcon: { width: 28, height: 28 },
+  report: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, paddingHorizontal: 20 },
+  reportIcon: { width: 18, height: 18 },
+  reportLabel: { flexShrink: 1, fontSize: 15, fontWeight: '600' },
   pressed: { opacity: 0.6 },
 });

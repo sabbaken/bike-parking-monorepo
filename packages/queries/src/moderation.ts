@@ -3,8 +3,9 @@ import {
   moderationDecisionResponseSchema,
   moderationQueueSchema,
   moderationReviewSchema,
+  moderationSummarySchema,
   type ModerationFilter,
-  type ModerationKind,
+  type ModerationQueueKind,
   type PhotoDecision,
   type SpotDecision,
   type UserStatus,
@@ -16,8 +17,9 @@ type SessionHeaders = () => Promise<HeadersInit | undefined>;
 
 export const moderationKeys = {
   all: ['moderation'] as const,
-  queue: (baseUrl: string, userId: string, kind: ModerationKind, filter: ModerationFilter, author?: string) =>
+  queue: (baseUrl: string, userId: string, kind: ModerationQueueKind, filter: ModerationFilter, author?: string) =>
     ['moderation', 'queue', baseUrl, userId, kind, filter, author] as const,
+  summary: (baseUrl: string, userId: string) => ['moderation', 'summary', baseUrl, userId] as const,
   author: (baseUrl: string, userId: string, id: string) =>
     ['moderation', 'author', baseUrl, userId, id] as const,
   review: (baseUrl: string, userId: string, id: string) =>
@@ -25,7 +27,7 @@ export const moderationKeys = {
 };
 
 export function moderationQueueOptions(
-  baseUrl: string, userId: string, kind: ModerationKind, filter: ModerationFilter, sessionHeaders: SessionHeaders,
+  baseUrl: string, userId: string, kind: ModerationQueueKind, filter: ModerationFilter, sessionHeaders: SessionHeaders,
   author?: string,
 ) {
   return infiniteQueryOptions({
@@ -41,6 +43,19 @@ export function moderationQueueOptions(
       });
     },
     getNextPageParam: ({ next }) => next ?? undefined,
+    retry: false,
+  });
+}
+
+export function moderationSummaryOptions(baseUrl: string, userId: string, sessionHeaders: SessionHeaders) {
+  return queryOptions({
+    queryKey: moderationKeys.summary(baseUrl, userId),
+    queryFn: async ({ signal }) => fetchApi(baseUrl, '/moderation/summary', moderationSummarySchema, {
+      headers: await sessionHeaders(),
+      signal,
+    }),
+    // New submissions come from other people, so nothing in the app tells about them.
+    refetchInterval: 60_000,
     retry: false,
   });
 }

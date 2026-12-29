@@ -1,4 +1,4 @@
-import type { PhotoStatus, SpotStatus } from '@bike-parking/contracts';
+import type { PhotoStatus, ReportStatus, SpotStatus } from '@bike-parking/contracts';
 import { Image } from 'expo-image';
 import { StyleSheet, Text, View } from 'react-native';
 import { usePalette } from '../../lib/appearance';
@@ -10,10 +10,12 @@ const looks = {
   rejected: { icon: require('../../../assets/close.svg'), color: 'danger' },
   archived: { icon: require('../../../assets/minus.svg'), color: 'secondary' },
   removed: { icon: require('../../../assets/minus.svg'), color: 'secondary' },
-} as const satisfies Record<SpotStatus | PhotoStatus, object>;
+  open: { icon: require('../../../assets/clock.svg'), color: 'warning' },
+  resolved: { icon: require('../../../assets/check.svg'), color: 'secondary' },
+} as const satisfies Record<SpotStatus | PhotoStatus | ReportStatus, object>;
 
 /** The shape of the icon and the label tell the status, the color only supports them. */
-export function StatusBadge({ status, label }: { status: SpotStatus | PhotoStatus; label: string }) {
+export function StatusBadge({ status, label }: { status: SpotStatus | PhotoStatus | ReportStatus; label: string }) {
   const palette = usePalette();
   const { icon, color } = looks[status];
   return (

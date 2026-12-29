@@ -8,7 +8,8 @@ import { FormHeader, type HeaderAction } from './form-header';
 interface ScreenHeaderProps {
   title: string;
   cancel?: HeaderAction;
-  confirm?: HeaderAction & { icon: SFSymbol };
+  // A plain button opens something else instead of confirming.
+  confirm?: HeaderAction & { icon: SFSymbol; plain?: boolean };
 }
 
 /** The system header with its round buttons on iOS, which needs `headerShown` in the layout. Android draws its own. */
@@ -37,8 +38,8 @@ export function ScreenHeader({ title, cancel, confirm }: ScreenHeaderProps) {
         label: confirm.label,
         accessibilityLabel: confirm.label,
         icon: { type: 'sfSymbol', name: confirm.icon },
-        variant: 'prominent',
-        tintColor: palette.accent,
+        variant: confirm.plain ? 'plain' : 'prominent',
+        tintColor: confirm.plain ? palette.text : palette.accent,
         disabled: confirm.disabled,
         onPress: confirm.onPress,
       }],

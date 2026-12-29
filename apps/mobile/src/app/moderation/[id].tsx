@@ -1,6 +1,6 @@
 import { photoDecisionSchema, spotDecisionSchema, type ModerationReview, type PhotoDecision, type SpotDecision } from '@bike-parking/contracts';
 import { useTranslation } from '@bike-parking/i18n';
-import { ApiError, moderationDecisionOptions, moderationKeys, moderationReviewOptions, parkingKeys } from '@bike-parking/queries';
+import { ApiError, moderationDecisionOptions, moderationKeys, moderationReviewOptions, parkingKeys, resolveReportOptions } from '@bike-parking/queries';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { GlassView, isLiquidGlassAvailable } from 'expo-glass-effect';
 import { Image, type ImageSource } from 'expo-image';
@@ -17,6 +17,7 @@ import { ListGroup, ListRow } from '../../features/parking/list-group';
 import { LoadError } from '../../features/parking/load-error';
 import { PillButton } from '../../features/parking/pill-button';
 import { StatusBadge } from '../../features/parking/status-badge';
+import { reportReason } from '../../features/reports/labels';
 import { apiUrl } from '../../lib/api-url';
 import { usePalette } from '../../lib/appearance';
 import { authClient, sessionHeaders } from '../../lib/auth-client';
@@ -69,6 +70,11 @@ export default function ModerationReviewScreen() {
       Alert.alert(t('moderation.saveFailed'), conflict ? t('moderation.conflict') : t('common.tryAgain'));
     },
   });
+  const resolution = useMutation({
+    ...resolveReportOptions(apiUrl, sessionHeaders),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: moderationKeys.all }),
+    onError: () => Alert.alert(t('moderation.saveFailed'), t('common.tryAgain')),
+  });
   function choose({ kind, action, id: target, revision }: Decision) {
     if (action === 'edit_coordinates') {
       router.push({ pathname: '/moderation/decision', params: { id, revision: String(revision) } });
@@ -92,7 +98,7 @@ export default function ModerationReviewScreen() {
   }
   const error = <LoadError message={t('moderation.loadFailed')} onRetry={() => void detail.refetch()} />;
   if (!detail.data) return <View style={styles.center}>{error}</View>;
-  const { spot, photos, nearby, history } = detail.data;
+  const { spot, photos, nearby, history, reports } = detail.data;
   const spotActions: SpotDecision['action'][] = spot.status === 'pending'
     ? ['publish', 'reject']
     : spot.status === 'published' ? ['archive'] : spot.status === 'archived' ? ['restore'] : ['reopen'];
@@ -108,6 +114,32 @@ export default function ModerationReviewScreen() {
       <ScrollView contentInsetAdjustmentBehavior="never" contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + 20 }]}>
         {/* The loaded data stays when a refresh fails. */}
         {detail.isError && error}
+        {reports.length > 0 && (
+          <View style={styles.section}>
+            <Text maxFontSizeMultiplier={2} accessibilityRole="header" style={[styles.heading, { color: palette.text }]}>{t('moderation.reports')}</Text>
+            {reports.map((report) => (
+              <View key={report.id} style={[styles.photoCard, { backgroundColor: palette.surface }]}>
+                <View>
+                  <Text maxFontSizeMultiplier={2} style={[styles.text, styles.strong, { color: palette.text }]}>
+                    {report.photoId
+                      ? t('photos.numbered', { number: photos.findIndex((photo) => photo.id === report.photoId) + 1 })
+                      : t('parking.title')} · {reportReason(report.reason, !!report.photoId)}
+                  </Text>
+                  <Text maxFontSizeMultiplier={2} style={[styles.detail, { color: palette.secondary }]}>
+                    {report.author} · {new Date(report.createdAt).toLocaleString(i18n.language)}
+                  </Text>
+                </View>
+                {!!report.comment && <Text maxFontSizeMultiplier={2} style={[styles.text, { color: palette.text }]}>{report.comment}</Text>}
+                <PillButton
+                  label={t('moderation.resolveReport')}
+                  secondary
+                  disabled={resolution.isPending || mutation.isPending}
+                  onPress={() => resolution.mutate(report.id)}
+                />
+              </View>
+            ))}
+          </View>
+        )}
         {spot.authorId && <AuthorCard id={spot.authorId} link />}
         <View style={styles.section}>
           <Text maxFontSizeMultiplier={2} accessibilityRole="header" style={[styles.title, { color: palette.text }]}>{t('parking.numbered', { number: spot.number })}</Text>

@@ -78,6 +78,20 @@ async function audit(
   );
 }
 
+// The moderator has agreed with the reports by taking their target off the map.
+async function resolveReports(
+  manager: EntityManager,
+  moderator: Moderator,
+  column: 'spot_id' | 'photo_id',
+  id: string,
+) {
+  await manager.query(
+    `UPDATE parking_reports SET resolved_at = now(), resolved_by = $2
+     WHERE ${column} = $1 AND resolved_at IS NULL`,
+    [id, moderator.id],
+  );
+}
+
 const retainedDays = 7;
 
 @Injectable()
@@ -154,12 +168,24 @@ export class ModerationDecisionsService {
           [id, retainedDays],
         );
       }
+      if (decision.action === 'archive')
+        await resolveReports(manager, moderator, 'spot_id', id);
       await audit(manager, moderator, id, null, decision, previous, {
         ...previous,
         status: transition.to,
       });
       return { revision };
     });
+  }
+
+  // Closes a report without changing its target.
+  async resolveReport(id: string, moderator: Moderator) {
+    await this.db.query(
+      `UPDATE parking_reports SET resolved_at = now(), resolved_by = $2
+       WHERE id = $1 AND resolved_at IS NULL`,
+      [id, moderator.id],
+    );
+    return { id };
   }
 
   photo(id: string, decision: PhotoDecision, moderator: Moderator) {
@@ -220,6 +246,8 @@ export class ModerationDecisionsService {
           [id, retainedDays],
         );
       }
+      if (decision.action === 'hide')
+        await resolveReports(manager, moderator, 'photo_id', id);
       await audit(
         manager,
         moderator,

@@ -8,6 +8,7 @@ import { useState } from 'react';
 import { ActivityIndicator, FlatList, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LoadError } from '../../features/parking/load-error';
+import { useReport } from '../../features/reports/use-report';
 import { ScreenHeader } from '../../features/submissions/screen-header';
 import { apiUrl } from '../../lib/api-url';
 import { usePalette } from '../../lib/appearance';
@@ -25,7 +26,7 @@ export default function GalleryScreen() {
   }
 
   if (!spot.isError && spot.data?.photos.length) {
-    return <Gallery photos={spot.data.photos} photo={photo} onPhotoError={refreshPhotoLinks} />;
+    return <Gallery spot={id} photos={spot.data.photos} photo={photo} onPhotoError={refreshPhotoLinks} />;
   }
   return (
     <>
@@ -39,11 +40,19 @@ export default function GalleryScreen() {
   );
 }
 
-function GalleryHeader({ label }: { label: string }) {
+function GalleryHeader({ label, onReport }: { label: string; onReport?: () => void }) {
   const { t } = useTranslation();
   const palette = usePalette();
   const insets = useSafeAreaInsets();
-  if (Platform.OS === 'ios') return <ScreenHeader title={label} cancel={{ label: t('common.close'), onPress: () => router.back() }} />;
+  if (Platform.OS === 'ios') {
+    return (
+      <ScreenHeader
+        title={label}
+        cancel={{ label: t('common.close'), onPress: () => router.back() }}
+        confirm={onReport && { label: t('report.openPhoto'), icon: 'flag', plain: true, onPress: onReport }}
+      />
+    );
+  }
   return (
     <View style={[styles.header, { paddingTop: insets.top, backgroundColor: palette.background, borderBottomColor: palette.border }]}>
       <Pressable accessibilityRole="button" accessibilityLabel={t('common.back')} onPress={() => router.back()} style={styles.back}>
@@ -57,19 +66,28 @@ function GalleryHeader({ label }: { label: string }) {
       >
         {label}
       </Text>
-      <View style={styles.back} />
+      {onReport ? (
+        <Pressable accessibilityRole="button" accessibilityLabel={t('report.openPhoto')} onPress={onReport} style={styles.back}>
+          <Image source={require('../../../assets/flag.svg')} tintColor={palette.accent} style={styles.backIcon} />
+        </Pressable>
+      ) : <View style={styles.back} />}
     </View>
   );
 }
 
-function Gallery({ photos, photo, onPhotoError }: { photos: PublicSpot['photos']; photo?: string; onPhotoError: () => void }) {
+function Gallery({ spot, photos, photo, onPhotoError }: { spot: string; photos: PublicSpot['photos']; photo?: string; onPhotoError: () => void }) {
   const { t } = useTranslation();
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
+  const report = useReport();
   const [index, setIndex] = useState(() => Math.max(0, photos.findIndex((entry) => entry.id === photo)));
+  const shown = Math.min(index, photos.length - 1);
   return (
     <>
-      <GalleryHeader label={t('photos.position', { number: Math.min(index + 1, photos.length), total: photos.length })} />
+      <GalleryHeader
+        label={t('photos.position', { number: shown + 1, total: photos.length })}
+        onReport={() => report(spot, photos[shown].id)}
+      />
       <FlatList
         data={photos}
         keyExtractor={(entry) => entry.id}
@@ -77,7 +95,7 @@ function Gallery({ photos, photo, onPhotoError }: { photos: PublicSpot['photos']
         pagingEnabled
         showsHorizontalScrollIndicator={false}
         style={{ marginBottom: insets.bottom }}
-        initialScrollIndex={Math.min(index, photos.length - 1)}
+        initialScrollIndex={shown}
         getItemLayout={(_, i) => ({ length: width, offset: width * i, index: i })}
         onMomentumScrollEnd={(event) => setIndex(Math.round(event.nativeEvent.contentOffset.x / width))}
         renderItem={({ item, index: itemIndex }) => (

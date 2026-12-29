@@ -60,6 +60,7 @@ function Navigator() {
           presentation: 'modal',
           ...nativeHeader,
         }} />
+        <Stack.Screen name="report" options={{ presentation: 'modal', ...nativeHeader }} />
         <Stack.Screen name="parking-camera" options={{
           presentation: 'fullScreenModal',
           headerShown: false,

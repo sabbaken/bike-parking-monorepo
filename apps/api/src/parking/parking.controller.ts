@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  Body,
   Controller,
   ForbiddenException,
   Get,
@@ -15,6 +16,7 @@ import {
 import {
   mapViewportSchema,
   coordinatesSchema,
+  createReportSchema,
   submissionError,
 } from '@bike-parking/contracts';
 import { AuthGuard, Session } from '@thallesp/nestjs-better-auth';
@@ -22,6 +24,7 @@ import type { Request } from 'express';
 import type { BikeParkingSession } from '../auth/auth';
 import { ParkingSubmissionsService } from './parking-submissions.service';
 import { ParkingService } from './parking.service';
+import { ReportsService } from './reports.service';
 
 function requireUpload(
   session: BikeParkingSession,
@@ -45,6 +48,7 @@ export class ParkingController {
   constructor(
     private readonly parking: ParkingService,
     private readonly submissions: ParkingSubmissionsService,
+    private readonly reports: ReportsService,
   ) {}
 
   @Header('Cache-Control', 'no-store')
@@ -112,6 +116,19 @@ export class ParkingController {
   ) {
     requireUpload(session, key);
     return this.submissions.addPhoto(session.user.id, id, key, request);
+  }
+
+  @Post(':id/reports')
+  @UseGuards(AuthGuard)
+  report(
+    @Session() session: BikeParkingSession,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() body: unknown,
+  ) {
+    const report = createReportSchema.safeParse(body);
+    if (!report.success)
+      throw new BadRequestException({ code: submissionError.invalidInput });
+    return this.reports.create(session.user.id, id, report.data);
   }
 
   @Header('Cache-Control', 'no-store')

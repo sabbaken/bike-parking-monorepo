@@ -1,10 +1,13 @@
 import { z } from 'zod';
 import { coordinatesSchema } from './coordinates';
 import { photoStatusSchema, spotStatusSchema } from './parking';
+import { reportStatusSchema } from './reports';
 import { nearbyParkingSchema } from './submissions';
 
 export const moderationKindSchema = z.enum(['spot', 'photo']);
 export type ModerationKind = z.infer<typeof moderationKindSchema>;
+export const moderationQueueKindSchema = z.enum([...moderationKindSchema.options, 'report']);
+export type ModerationQueueKind = z.infer<typeof moderationQueueKindSchema>;
 export const moderationFilterSchema = z.enum(['pending', 'all']);
 export type ModerationFilter = z.infer<typeof moderationFilterSchema>;
 export const moderationPageSize = 25;
@@ -36,12 +39,22 @@ const summary = {
 export const moderationQueueItemSchema = z.discriminatedUnion('kind', [
   z.object({ ...summary, kind: z.literal('spot'), status: spotStatusSchema }),
   z.object({ ...summary, kind: z.literal('photo'), status: photoStatusSchema }),
+  // The author is the one who sent the report. Without a photo it is about the parking itself.
+  z.object({ ...summary, kind: z.literal('report'), status: reportStatusSchema, photoId: z.string().uuid().nullable() }),
 ]);
 export type ModerationQueueItem = z.infer<typeof moderationQueueItemSchema>;
 export const moderationQueueSchema = z.object({
   items: z.array(moderationQueueItemSchema),
   next: z.string().uuid().nullable(),
 });
+
+// How many items of each kind wait for a decision.
+export const moderationSummarySchema = z.object({
+  spot: z.number().int().nonnegative(),
+  photo: z.number().int().nonnegative(),
+  report: z.number().int().nonnegative(),
+});
+export type ModerationSummary = z.infer<typeof moderationSummarySchema>;
 
 const submittedPositionSchema = coordinatesSchema.extend({ accuracy: z.number().nonnegative() });
 const reviewPhotoSchema = z.object({
@@ -67,6 +80,15 @@ export const moderationReviewSchema = z.object({
   }),
   photos: z.array(reviewPhotoSchema),
   nearby: z.array(nearbyParkingSchema),
+  // Only the open ones. Missing in responses of older servers.
+  reports: z.array(z.object({
+    id: z.string().uuid(),
+    photoId: z.string().uuid().nullable(),
+    author: z.string(),
+    reason: z.string(),
+    comment: z.string(),
+    createdAt: z.string().datetime(),
+  })).default([]),
   history: z.array(z.object({
     id: z.string().uuid(),
     moderator: z.string(),
