@@ -155,7 +155,8 @@ export default function SpotScreen() {
 }
 
 const styles = StyleSheet.create({
-  body: { paddingTop: 16, gap: 14 },
+  // The glass button rises 7 above the title, which leaves it 16 from both the top and the side, like in the system header.
+  body: { paddingTop: glass ? sideInset + 7 : sideInset, gap: 14 },
   grabber: { position: 'absolute', top: 6, alignSelf: 'center', width: 36, height: 5, borderRadius: 3 },
   heading: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, paddingLeft: 20, paddingRight: sideInset },
   title: { flex: 1, fontSize: 23, lineHeight: 30, fontWeight: '700' },
