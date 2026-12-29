@@ -133,7 +133,6 @@ export const ru = {
     empty: 'Здесь появятся ваши парковки и результаты проверки.',
     spotStatus: 'Место · {{status}}',
     photoStatus: 'Фото {{number}} · {{status}}',
-    open: 'Открыть карточку',
   },
   status: {
     spot: {
@@ -299,7 +298,6 @@ export const ru = {
     resolveReport: 'Закрыть жалобу',
     pendingOnly: 'На проверке',
     all: 'Все заявки',
-    photoOfSpot: 'Фото · Парковка №{{number}}',
     deletedAccount: 'Удалённый аккаунт',
     loadFailed: 'Не удалось загрузить заявку',
     saveFailed: 'Не удалось сохранить решение',

@@ -22,6 +22,7 @@ import { reportReason } from '../../features/reports/labels';
 import { apiUrl } from '../../lib/api-url';
 import { usePalette } from '../../lib/appearance';
 import { authClient, sessionHeaders } from '../../lib/auth-client';
+import { formatDate } from '../../lib/format-date';
 
 type Spot = ModerationReview['spot'];
 type Photo = ModerationReview['photos'][number];
@@ -42,7 +43,7 @@ const icons: Partial<Record<Decision['action'], ImageSource>> = {
 };
 
 export default function ModerationReviewScreen() {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const { id, photo: focusedPhoto } = useLocalSearchParams<{ id: string; photo?: string }>();
   const { data: session, isPending: sessionPending } = authClient.useSession();
   const userId = session?.user.id;
@@ -228,7 +229,7 @@ export default function ModerationReviewScreen() {
                     {decisionLabel(entry as Pick<Decision, 'kind' | 'action'>)}
                   </Text>
                   <Text maxFontSizeMultiplier={2} style={[styles.detail, { color: palette.secondary }]}>
-                    {entry.moderator} · {new Date(entry.createdAt).toLocaleDateString(i18n.language)}
+                    {entry.moderator} · {formatDate(entry.createdAt)}
                   </Text>
                 </View>
                 {entry.moderatorId && <Image source={require('../../../assets/chevron-right.svg')} tintColor={palette.secondary} style={styles.chevron} />}

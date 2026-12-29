@@ -106,7 +106,7 @@ export default function ModerationQueueScreen() {
               onPress={() => void queue.fetchNextPage()}
             />
           ) : undefined}
-          renderItem={({ item }) => <QueueCard item={item} />}
+          renderItem={({ item }) => <QueueCard item={item} hideStatus={filter === 'pending'} />}
         />
       )}
     </View>

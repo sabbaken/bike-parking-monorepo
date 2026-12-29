@@ -1,6 +1,7 @@
 import { useTranslation } from '@bike-parking/i18n';
 import { myParkingQueryOptions } from '@bike-parking/queries';
 import { useInfiniteQuery } from '@tanstack/react-query';
+import { Image } from 'expo-image';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback } from 'react';
 import { ActivityIndicator, Button, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
@@ -40,16 +41,21 @@ export default function MySpotsScreen() {
           )}
           ListFooterComponent={parking.hasNextPage ? <Button title={t('common.showMore')} disabled={parking.isFetchingNextPage} onPress={() => void parking.fetchNextPage()} /> : undefined}
           renderItem={({ item }) => (
-            <View style={[styles.card, { backgroundColor: palette.surface }]}>
-              <Text style={[styles.spotTitle, { color: palette.text }]}>{t('parking.numbered', { number: item.number })}</Text>
-              <Text style={{ color: palette.text }}>{t('mySpots.spotStatus', { status: t(`status.spot.${item.status}`) })}</Text>
-              {item.photos.map((photo, index) => <Text key={photo.id} style={{ color: palette.secondary }}>{t('mySpots.photoStatus', { number: index + 1, status: t(`status.photo.${photo.status}`) })}</Text>)}
+            <Pressable
+              accessibilityRole={item.status === 'published' ? 'button' : undefined}
+              disabled={item.status !== 'published'}
+              style={({ pressed }) => [styles.card, { backgroundColor: pressed ? palette.border : palette.surface }]}
+              onPress={() => router.push({ pathname: '/parking/[id]', params: { id: item.id } })}
+            >
+              <View style={styles.cardText}>
+                <Text style={[styles.spotTitle, { color: palette.text }]}>{t('parking.numbered', { number: item.number })}</Text>
+                <Text style={{ color: palette.text }}>{t('mySpots.spotStatus', { status: t(`status.spot.${item.status}`) })}</Text>
+                {item.photos.map((photo, index) => <Text key={photo.id} style={{ color: palette.secondary }}>{t('mySpots.photoStatus', { number: index + 1, status: t(`status.photo.${photo.status}`) })}</Text>)}
+              </View>
               {item.status === 'published' && (
-                <Pressable accessibilityRole="button" onPress={() => router.push({ pathname: '/parking/[id]', params: { id: item.id } })}>
-                  <Text style={[styles.link, { color: palette.accent }]}>{t('mySpots.open')}</Text>
-                </Pressable>
+                <Image source={require('../../assets/chevron-right.svg')} tintColor={palette.secondary} style={styles.chevron} />
               )}
-            </View>
+            </Pressable>
           )}
         />
       )}
@@ -60,7 +66,8 @@ export default function MySpotsScreen() {
 const styles = StyleSheet.create({
   panel: { flex: 1, gap: 16, paddingTop: 16 },
   list: { flexGrow: 1, paddingHorizontal: 20, gap: 12 },
-  card: { padding: 16, borderRadius: 16, gap: 6 },
+  card: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16, borderRadius: 16 },
+  cardText: { flex: 1, gap: 6 },
   spotTitle: { fontSize: 18, fontWeight: '700' },
-  link: { fontWeight: '600', paddingVertical: 8 },
+  chevron: { width: 16, height: 16 },
 });

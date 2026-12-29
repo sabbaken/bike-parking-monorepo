@@ -135,7 +135,6 @@ export const en: Translation = {
     empty: 'Your parking spots and their review results will appear here.',
     spotStatus: 'Spot · {{status}}',
     photoStatus: 'Photo {{number}} · {{status}}',
-    open: 'Open details',
   },
   status: {
     spot: {
@@ -301,7 +300,6 @@ export const en: Translation = {
     resolveReport: 'Close report',
     pendingOnly: 'In review',
     all: 'All submissions',
-    photoOfSpot: 'Photo · Parking spot #{{number}}',
     deletedAccount: 'Deleted account',
     loadFailed: 'Couldn’t load the submission',
     saveFailed: 'Couldn’t save the decision',

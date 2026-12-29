@@ -9,11 +9,15 @@ import { StatusBadge } from '../parking/status-badge';
 import { reportReason } from '../reports/labels';
 import { reviewReason } from './labels';
 
-// `place` replaces the author where everything belongs to one person.
-export function QueueCard({ item, place }: { item: ModerationQueueItem; place?: ReactNode }) {
+// Details are on the review screen: the card only names the parking and what is unusual about the item.
+const routineReasons = ['new_submission', 'additional_photo'];
+
+export function QueueCard({ item, place, hideStatus }: { item: ModerationQueueItem; place?: ReactNode; hideStatus?: boolean }) {
   const { t } = useTranslation();
   const palette = usePalette();
   const photo = item.kind === 'photo' ? item.id : item.kind === 'report' ? item.photoId : null;
+  const detail = place ?? (item.kind === 'report' ? reportReason(item.reason, !!photo)
+    : routineReasons.includes(item.reason) ? null : reviewReason(item.reason));
   return (
     <Pressable
       accessibilityRole="button"
@@ -25,13 +29,11 @@ export function QueueCard({ item, place }: { item: ModerationQueueItem; place?: 
     >
       <View style={styles.cardText}>
         <Text maxFontSizeMultiplier={2} style={[styles.title, { color: palette.text }]}>
-          {t(photo ? 'moderation.photoOfSpot' : 'parking.numbered', { number: item.number })}
+          {t('parking.numbered', { number: item.number })}
         </Text>
-        <Text maxFontSizeMultiplier={2} style={[styles.detail, { color: palette.secondary }]}>
-          {place ?? <>{item.author ?? t('moderation.deletedAccount')} · {item.kind === 'report' ? reportReason(item.reason, !!photo) : reviewReason(item.reason)}</>}
-        </Text>
-        <StatusBadge status={item.status} label={item.kind === 'spot' ? t(`status.spot.${item.status}`)
-          : item.kind === 'photo' ? t(`status.photo.${item.status}`) : t(`status.report.${item.status}`)} />
+        {detail && <Text maxFontSizeMultiplier={2} style={[styles.detail, { color: palette.secondary }]}>{detail}</Text>}
+        {!hideStatus && <StatusBadge status={item.status} label={item.kind === 'spot' ? t(`status.spot.${item.status}`)
+          : item.kind === 'photo' ? t(`status.photo.${item.status}`) : t(`status.report.${item.status}`)} />}
       </View>
       <Image source={require('../../../assets/chevron-right.svg')} tintColor={palette.secondary} style={styles.chevron} />
     </Pressable>
