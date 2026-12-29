@@ -4,6 +4,7 @@ import { authorProfileOptions, moderationKeys, userStatusMutationOptions } from 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
+import type { ReactNode } from 'react';
 import { ActivityIndicator, Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { apiUrl } from '../../lib/api-url';
 import { usePalette } from '../../lib/appearance';
@@ -21,16 +22,45 @@ function accountAge(createdAt: string) {
   return i18n.t('author.ageYears', { count: Math.floor(days / 365) });
 }
 
-/** Who has sent the parking, how good their submissions are, and the way to block them. */
-export function AuthorCard({ id, link = false }: { id: string; link?: boolean }) {
-  const { t } = useTranslation();
+function useProfile(id: string | null) {
   const { data: session } = authClient.useSession();
+  return useQuery({
+    ...authorProfileOptions(apiUrl, session?.user.id ?? '', id ?? '', sessionHeaders),
+    enabled: isActiveAdmin(session?.user) && !!id,
+  });
+}
+
+/** An author or a moderator in one line that opens their profile. A deleted account has no id. */
+export function PersonRow({ id, nickname, role, children }: { id: string | null; nickname: string; role: string; children?: ReactNode }) {
+  const { t } = useTranslation();
+  const palette = usePalette();
+  const { data: person } = useProfile(id);
+  return (
+    <Pressable
+      accessibilityRole={id ? 'button' : undefined}
+      accessibilityHint={id ? t('author.openProfile') : undefined}
+      disabled={!id}
+      onPress={() => id && router.push({ pathname: '/moderation/user/[id]', params: { id } })}
+      style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+    >
+      <Avatar uri={person?.image} name={nickname} size={40} />
+      <View style={styles.grow}>
+        <Text maxFontSizeMultiplier={2} style={[styles.name, { color: palette.text }]}>{nickname}</Text>
+        <Text maxFontSizeMultiplier={2} style={[styles.detail, { color: palette.secondary }]}>{role}</Text>
+        {person?.status === 'blocked' && <Text maxFontSizeMultiplier={2} style={[styles.detail, styles.strong, { color: palette.danger }]}>{t('author.blocked')}</Text>}
+      </View>
+      {children}
+      {id && <Image source={require('../../../assets/chevron-right.svg')} tintColor={palette.secondary} style={styles.chevron} />}
+    </Pressable>
+  );
+}
+
+/** Who the user is, how good their submissions are, and the way to block them. */
+export function AuthorCard({ id }: { id: string }) {
+  const { t } = useTranslation();
   const palette = usePalette();
   const queryClient = useQueryClient();
-  const profile = useQuery({
-    ...authorProfileOptions(apiUrl, session?.user.id ?? '', id, sessionHeaders),
-    enabled: isActiveAdmin(session?.user),
-  });
+  const profile = useProfile(id);
   const status = useMutation({
     ...userStatusMutationOptions(apiUrl, sessionHeaders),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: moderationKeys.all }),
@@ -52,14 +82,8 @@ export function AuthorCard({ id, link = false }: { id: string; link?: boolean })
   }
 
   return (
-    <ListGroup title={t('author.title')}>
-      <Pressable
-        accessibilityRole={link ? 'button' : undefined}
-        accessibilityHint={link ? t('author.openProfile') : undefined}
-        disabled={!link}
-        onPress={() => router.push({ pathname: '/moderation/user/[id]', params: { id } })}
-        style={({ pressed }) => [styles.person, pressed && { backgroundColor: palette.border }]}
-      >
+    <ListGroup>
+      <View style={styles.person}>
         <Avatar uri={author.image} name={author.name} />
         <View style={styles.grow}>
           <Text maxFontSizeMultiplier={2} style={[styles.name, { color: palette.text }]}>{author.name}</Text>
@@ -67,8 +91,7 @@ export function AuthorCard({ id, link = false }: { id: string; link?: boolean })
           <Text maxFontSizeMultiplier={2} style={[styles.detail, { color: palette.secondary }]}>{accountAge(author.createdAt)}</Text>
           {blocked && <Text maxFontSizeMultiplier={2} style={[styles.detail, styles.strong, { color: palette.danger }]}>{t('author.blocked')}</Text>}
         </View>
-        {link && <Image source={require('../../../assets/chevron-right.svg')} tintColor={palette.secondary} style={styles.chevron} />}
-      </Pressable>
+      </View>
       <View style={styles.stats}>
         <Stat title={t('moderation.spots')} value={author.spots} />
         <Stat title={t('photos.title')} value={author.photos} />
@@ -106,6 +129,8 @@ function Stat({ title, value: { total, pending, accepted } }: { title: string; v
 
 const styles = StyleSheet.create({
   person: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 12 },
+  row: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  pressed: { opacity: 0.6 },
   grow: { flex: 1 },
   name: { fontSize: 17, lineHeight: 23, fontWeight: '600' },
   detail: { fontSize: 14, lineHeight: 19 },

@@ -60,6 +60,8 @@ const submittedPositionSchema = coordinatesSchema.extend({ accuracy: z.number().
 const reviewPhotoSchema = z.object({
   id: z.string().uuid(),
   author: z.string().nullable(),
+  // Missing in responses of older servers.
+  authorId: z.string().uuid().nullable().default(null),
   status: photoStatusSchema,
   revision,
   hasPrivateImage: z.boolean(),
@@ -92,6 +94,8 @@ export const moderationReviewSchema = z.object({
   history: z.array(z.object({
     id: z.string().uuid(),
     moderator: z.string(),
+    // Empty after the account is deleted. Missing in responses of older servers.
+    moderatorId: z.string().uuid().nullable().default(null),
     kind: moderationKindSchema,
     targetId: z.string().uuid(),
     action: z.string(),

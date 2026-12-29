@@ -46,7 +46,7 @@ export function ReviewImage({ id, variant, headers }: {
 
 const styles = StyleSheet.create({
   text: { fontSize: 16, lineHeight: 22 },
-  thumbnail: { width: '100%', height: 200, borderRadius: 12 },
+  thumbnail: { width: '100%', aspectRatio: 4 / 3, borderRadius: 16 },
   fullImage: { width: '100%', flex: 1 },
   placeholder: { justifyContent: 'center', alignItems: 'center' },
 });

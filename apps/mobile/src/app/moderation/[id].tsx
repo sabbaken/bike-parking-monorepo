@@ -8,12 +8,13 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { isActiveAdmin } from '../../features/moderation/access';
-import { AuthorCard } from '../../features/moderation/author-card';
+import { PersonRow } from '../../features/moderation/author-card';
+import { DistanceMark } from '../../features/moderation/distance-mark';
 import { decisionLabel, reviewReason, type Decision } from '../../features/moderation/labels';
-import { meters, regionOf, reviewPoints } from '../../features/moderation/review-points';
+import { authorColor, photoColor, regionOf, reviewPoints } from '../../features/moderation/review-points';
 import { ReviewImage, useImageHeaders } from '../../features/moderation/review-image';
 import { NativeParkingMap } from '../../features/map/native-map';
-import { ListGroup, ListRow } from '../../features/parking/list-group';
+import { ListGroup } from '../../features/parking/list-group';
 import { LoadError } from '../../features/parking/load-error';
 import { PillButton } from '../../features/parking/pill-button';
 import { StatusBadge } from '../../features/parking/status-badge';
@@ -24,17 +25,17 @@ import { authClient, sessionHeaders } from '../../lib/auth-client';
 
 type Spot = ModerationReview['spot'];
 type Photo = ModerationReview['photos'][number];
+type HistoryEntry = ModerationReview['history'][number];
 const removals: Decision['action'][] = ['reject', 'archive', 'hide'];
-const approvals: Decision['action'][] = ['publish', 'approve'];
+// The other reasons say nothing new to a moderator who has opened the submission.
+const notableReasons = ['possible_duplicate', 'mocked_position', 'import'];
 const glass = isLiquidGlassAvailable();
 const checkIcon: ImageSource = require('../../../assets/check.svg');
 const closeIcon: ImageSource = require('../../../assets/close.svg');
 const undoIcon: ImageSource = require('../../../assets/undo.svg');
 const icons: Partial<Record<Decision['action'], ImageSource>> = {
-  publish: checkIcon,
   approve: checkIcon,
   reject: closeIcon,
-  archive: require('../../../assets/archive.svg'),
   hide: require('../../../assets/eye-off.svg'),
   restore: undoIcon,
   reopen: undoIcon,
@@ -103,6 +104,11 @@ export default function ModerationReviewScreen() {
     ? ['publish', 'reject']
     : spot.status === 'published' ? ['archive'] : spot.status === 'archived' ? ['restore'] : ['reopen'];
   const editable = spot.status === 'pending' || spot.status === 'published';
+  const notable = notableReasons.includes(spot.reason);
+  const busy = resolution.isPending || mutation.isPending;
+  // The history starts with the latest decision.
+  const decisionOn = (target: string) => history.find((entry) => entry.targetId === target && entry.action !== 'edit_coordinates');
+  const spotDecision = spot.status === 'pending' ? undefined : decisionOn(spot.id);
   const points = reviewPoints(detail.data, focusedPhoto);
   const visiblePhotos = focusedPhoto
     ? [...photos].sort((a, b) => Number(b.id === focusedPhoto) - Number(a.id === focusedPhoto))
@@ -110,52 +116,12 @@ export default function ModerationReviewScreen() {
 
   return (
     <View style={styles.screen}>
-      <Stack.Screen options={{ title: spot.status === 'pending' ? t('moderation.reviewTitle') : t('moderation.editTitle') }} />
-      <ScrollView contentInsetAdjustmentBehavior="never" contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + 20 }]}>
-        {/* The loaded data stays when a refresh fails. */}
-        {detail.isError && error}
-        {reports.length > 0 && (
-          <View style={styles.section}>
-            <Text maxFontSizeMultiplier={2} accessibilityRole="header" style={[styles.heading, { color: palette.text }]}>{t('moderation.reports')}</Text>
-            {reports.map((report) => (
-              <View key={report.id} style={[styles.photoCard, { backgroundColor: palette.surface }]}>
-                <View>
-                  <Text maxFontSizeMultiplier={2} style={[styles.text, styles.strong, { color: palette.text }]}>
-                    {report.photoId
-                      ? t('photos.numbered', { number: photos.findIndex((photo) => photo.id === report.photoId) + 1 })
-                      : t('parking.title')} · {reportReason(report.reason, !!report.photoId)}
-                  </Text>
-                  <Text maxFontSizeMultiplier={2} style={[styles.detail, { color: palette.secondary }]}>
-                    {report.author} · {new Date(report.createdAt).toLocaleString(i18n.language)}
-                  </Text>
-                </View>
-                {!!report.comment && <Text maxFontSizeMultiplier={2} style={[styles.text, { color: palette.text }]}>{report.comment}</Text>}
-                <PillButton
-                  label={t('moderation.resolveReport')}
-                  secondary
-                  disabled={resolution.isPending || mutation.isPending}
-                  onPress={() => resolution.mutate(report.id)}
-                />
-              </View>
-            ))}
-          </View>
-        )}
-        {spot.authorId && <AuthorCard id={spot.authorId} link />}
-        <View style={styles.section}>
-          <Text maxFontSizeMultiplier={2} accessibilityRole="header" style={[styles.title, { color: palette.text }]}>{t('parking.numbered', { number: spot.number })}</Text>
-          <StatusBadge status={spot.status} label={t(`status.spot.${spot.status}`)} />
-          <View>
-            <Text maxFontSizeMultiplier={2} style={[styles.text, { color: palette.text }]}>{reviewReason(spot.reason)}</Text>
-            {!spot.authorId && <Text maxFontSizeMultiplier={2} style={[styles.detail, { color: palette.secondary }]}>{t('moderation.author', { name: t('moderation.deletedAccount') })}</Text>}
-            <Text maxFontSizeMultiplier={2} style={[styles.detail, { color: palette.secondary }]}>
-              {spot.coordinates.latitude.toFixed(5)}, {spot.coordinates.longitude.toFixed(5)}
-            </Text>
-          </View>
-        </View>
+      <Stack.Screen options={{ title: t('parking.numbered', { number: spot.number }) }} />
+      <ScrollView contentInsetAdjustmentBehavior="never" contentContainerStyle={[styles.body, { paddingBottom: spotActions.length > 0 ? 24 : insets.bottom + 20 }]}>
         <View style={styles.map}>
           <NativeParkingMap
             key={spot.revision}
-            initial={regionOf(points)}
+            initial={regionOf([...points, ...nearby])}
             pins={points}
             markers={nearby.map((candidate) => ({ kind: 'spot' as const, ...candidate }))}
             onMarkerPress={(marker) => {
@@ -165,112 +131,155 @@ export default function ModerationReviewScreen() {
             }}
           />
           {editable && (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={t('moderation.actions.editCoordinates')}
-              accessibilityState={{ disabled: mutation.isPending }}
-              disabled={mutation.isPending}
-              onPress={() => choose({ kind: 'spot', action: 'edit_coordinates', id: spot.id, revision: spot.revision })}
-              style={styles.edit}
-            >
-              <GlassView isInteractive style={[styles.editButton, !glass && { backgroundColor: palette.surface }]}>
-                <Image source={require('../../../assets/pencil.svg')} tintColor={palette.text} style={styles.editIcon} />
-              </GlassView>
-            </Pressable>
-          )}
-        </View>
-        <View style={styles.legend}>
-          {points.map((point) => (
-            <View key={point.id} style={styles.legendRow}>
-              <View style={[styles.dot, { backgroundColor: point.color }]} />
-              <Text maxFontSizeMultiplier={2} style={[styles.detail, styles.legendText, { color: palette.text }]}>
-                {point.title}{point.detail && ` · ${point.detail}`}
-              </Text>
+            <View style={styles.edit}>
+              <RoundButton
+                label={t('moderation.actions.editCoordinates')}
+                icon={require('../../../assets/pencil.svg')}
+                disabled={mutation.isPending}
+                onPress={() => choose({ kind: 'spot', action: 'edit_coordinates', id: spot.id, revision: spot.revision })}
+              />
             </View>
-          ))}
-          {!spot.submittedPosition && (
-            <Text maxFontSizeMultiplier={2} style={[styles.detail, { color: palette.secondary }]}>{t('moderation.noAuthorPosition')}</Text>
           )}
         </View>
-        {spotActions.length > 0 && (
-          <View style={styles.actions}>
-            {spotActions.map((action) => (
-              <DecisionButton key={action} decision={{ kind: 'spot', action, id: spot.id, revision: spot.revision }} disabled={mutation.isPending} onPress={choose} />
-            ))}
+        {/* The loaded data stays when a refresh fails. */}
+        {detail.isError && error}
+        {(notable || spot.status !== 'pending') && (
+          <View style={styles.summary}>
+            {spot.status !== 'pending' && <StatusBadge status={spot.status} label={t(`status.spot.${spot.status}`)} />}
+            {notable && (
+              <Text maxFontSizeMultiplier={2} style={[styles.text, styles.strong, { color: spot.reason === 'import' ? palette.secondary : palette.warning }]}>
+                {reviewReason(spot.reason)}
+              </Text>
+            )}
           </View>
         )}
-        {nearby.length > 0 && (
-          <ListGroup title={t('moderation.nearby')}>
-            {nearby.map((candidate) => (
-              <ListRow
-                key={candidate.id}
-                label={t('submission.nearbySpot', { number: candidate.number, distance: Math.round(candidate.distanceMeters) })}
-                chevron
-                onPress={() => router.push({ pathname: '/parking/[id]', params: { id: candidate.id } })}
-              />
+        {(spot.author !== null || spotDecision) && (
+          <View style={styles.people}>
+            {spot.author !== null && (
+              <PersonRow id={spot.authorId} nickname={spot.author} role={t('author.title')}>
+                {spot.submittedPosition && (
+                  <DistanceMark
+                    label={t('moderation.points.authorPin')}
+                    color={authorColor}
+                    from={spot.submittedPosition}
+                    to={spot.originalCoordinates}
+                  />
+                )}
+              </PersonRow>
+            )}
+            {spotDecision && <PersonRow id={spotDecision.moderatorId} nickname={spotDecision.moderator} role={t('moderation.moderator')} />}
+          </View>
+        )}
+        {reports.length > 0 && (
+          <ListGroup title={t('moderation.reports')}>
+            {reports.map((report) => (
+              <View key={report.id} style={styles.report}>
+                <View style={styles.grow}>
+                  <Text maxFontSizeMultiplier={2} style={[styles.text, styles.strong, { color: palette.text }]}>
+                    {report.photoId && `${t('photos.numbered', { number: photos.findIndex((photo) => photo.id === report.photoId) + 1 })} · `}
+                    {reportReason(report.reason, !!report.photoId)}
+                  </Text>
+                  {!!report.comment && <Text maxFontSizeMultiplier={2} style={[styles.text, { color: palette.text }]}>{report.comment}</Text>}
+                  <Text maxFontSizeMultiplier={2} style={[styles.detail, { color: palette.secondary }]}>{report.author}</Text>
+                </View>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={t('moderation.resolveReport')}
+                  accessibilityState={{ disabled: busy }}
+                  disabled={busy}
+                  onPress={() => resolution.mutate(report.id)}
+                  style={({ pressed }) => [styles.resolve, (pressed || busy) && styles.faded]}
+                >
+                  <Image source={checkIcon} tintColor={palette.accent} style={styles.icon} />
+                </Pressable>
+              </View>
             ))}
           </ListGroup>
         )}
-
-        <View style={styles.section}>
-          <Text maxFontSizeMultiplier={2} accessibilityRole="header" style={[styles.heading, { color: palette.text }]}>{t('photos.title')}</Text>
-          {visiblePhotos.length === 0 && (
-            <Text maxFontSizeMultiplier={2} style={[styles.text, { color: palette.secondary }]}>{t('moderation.noPhotos')}</Text>
-          )}
-          {visiblePhotos.map((photo) => (
-            <PhotoCard
-              key={photo.id}
-              photo={photo}
-              index={photos.indexOf(photo)}
-              spot={spot}
-              headers={headers}
-              disabled={mutation.isPending}
-              onPreview={() => router.push({ pathname: '/moderation/photo', params: { id: photo.id, number: String(photos.indexOf(photo) + 1) } })}
-              onDecision={choose}
-            />
-          ))}
-        </View>
-
+        {visiblePhotos.length === 0 && (
+          <Text maxFontSizeMultiplier={2} style={[styles.text, { color: palette.secondary }]}>{t('moderation.noPhotos')}</Text>
+        )}
+        {visiblePhotos.map((photo) => (
+          <PhotoReview
+            key={photo.id}
+            photo={photo}
+            index={photos.indexOf(photo)}
+            spot={spot}
+            decision={photo.status === 'pending' ? undefined : decisionOn(photo.id)}
+            headers={headers}
+            disabled={mutation.isPending}
+            onPreview={() => router.push({ pathname: '/moderation/photo', params: { id: photo.id, number: String(photos.indexOf(photo) + 1) } })}
+            onDecision={choose}
+          />
+        ))}
         {history.length > 0 && (
-          <View style={styles.section}>
-            <Text maxFontSizeMultiplier={2} accessibilityRole="header" style={[styles.heading, { color: palette.text }]}>{t('moderation.history')}</Text>
-            <ListGroup>
-              {history.map((entry) => (
-                <View key={entry.id} style={styles.history}>
+          <ListGroup title={t('moderation.history')}>
+            {history.map((entry) => (
+              <Pressable
+                key={entry.id}
+                accessibilityRole={entry.moderatorId ? 'button' : undefined}
+                accessibilityHint={entry.moderatorId ? t('author.openProfile') : undefined}
+                disabled={!entry.moderatorId}
+                onPress={() => entry.moderatorId && router.push({ pathname: '/moderation/user/[id]', params: { id: entry.moderatorId } })}
+                style={({ pressed }) => [styles.history, pressed && { backgroundColor: palette.border }]}
+              >
+                <View style={styles.grow}>
                   <Text maxFontSizeMultiplier={2} style={[styles.text, styles.strong, { color: palette.text }]}>
                     {decisionLabel(entry as Pick<Decision, 'kind' | 'action'>)}
                   </Text>
                   <Text maxFontSizeMultiplier={2} style={[styles.detail, { color: palette.secondary }]}>
-                    {entry.moderator} · {new Date(entry.createdAt).toLocaleString(i18n.language)}
+                    {entry.moderator} · {new Date(entry.createdAt).toLocaleDateString(i18n.language)}
                   </Text>
                 </View>
-              ))}
-            </ListGroup>
-          </View>
+                {entry.moderatorId && <Image source={require('../../../assets/chevron-right.svg')} tintColor={palette.secondary} style={styles.chevron} />}
+              </Pressable>
+            ))}
+          </ListGroup>
         )}
       </ScrollView>
-
+      {spotActions.length > 0 && (
+        <View style={[styles.footer, { paddingBottom: insets.bottom + 12, borderTopColor: palette.border }]}>
+          {[...spotActions].reverse().map((action) => (
+            <View key={action} style={styles.grow}>
+              <PillButton
+                label={action === 'publish' ? t('moderation.publish') : action === 'reject' ? t('moderation.reject') : decisionLabel({ kind: 'spot', action })}
+                secondary={action !== 'publish'}
+                danger={removals.includes(action)}
+                disabled={mutation.isPending}
+                onPress={() => choose({ kind: 'spot', action, id: spot.id, revision: spot.revision } as Decision)}
+              />
+            </View>
+          ))}
+        </View>
+      )}
     </View>
   );
 }
 
-function DecisionButton({ decision, disabled, onPress }: { decision: Decision; disabled: boolean; onPress: (decision: Decision) => void }) {
+function RoundButton({ label, icon, color, disabled, onPress }: {
+  label: string;
+  icon: ImageSource;
+  color?: string;
+  disabled: boolean;
+  onPress: () => void;
+}) {
+  const palette = usePalette();
   return (
-    <PillButton
-      label={decisionLabel(decision)}
-      icon={icons[decision.action]}
-      secondary={!approvals.includes(decision.action)}
-      danger={removals.includes(decision.action)}
-      disabled={disabled}
-      onPress={() => onPress(decision)}
-    />
+    <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled }} disabled={disabled} onPress={onPress}>
+      <GlassView isInteractive style={[styles.round, !glass && { backgroundColor: palette.surface }]}>
+        <Image source={icon} tintColor={disabled ? palette.secondary : color ?? palette.text} style={styles.icon} />
+      </GlassView>
+    </Pressable>
   );
 }
 
-function PhotoCard({ photo, index, spot, headers, disabled, onPreview, onDecision }: {
+// Only the buttons are on the photo, the details are under it.
+function PhotoReview({ photo, index, spot, decision, headers, disabled, onPreview, onDecision }: {
   photo: Photo;
   index: number;
   spot: Spot;
+  // The one that gave the photo its current status.
+  decision?: HistoryEntry;
   headers?: { Cookie: string };
   disabled: boolean;
   onPreview: () => void;
@@ -280,36 +289,45 @@ function PhotoCard({ photo, index, spot, headers, disabled, onPreview, onDecisio
   const palette = usePalette();
   const actions: PhotoDecision['action'][] = photo.status === 'approved' ? ['hide']
     : !photo.hasPrivateImage ? (photo.status === 'pending' ? ['reject'] : [])
-      : photo.status === 'pending' ? ['approve', 'reject']
+      : photo.status === 'pending' ? ['reject', 'approve']
         : photo.status === 'removed' ? ['restore'] : ['reopen'];
+  const awaiting = photo.status === 'approved' && !photo.public && photo.hasPrivateImage;
   return (
-    <View style={[styles.photoCard, { backgroundColor: palette.surface }]}>
-      <Text maxFontSizeMultiplier={2} style={[styles.text, styles.strong, { color: palette.text }]}>{t('photos.numbered', { number: index + 1 })}</Text>
-      <StatusBadge status={photo.status} label={t(`status.photo.${photo.status}`)} />
+    <View style={styles.photo}>
       <View>
-        <Text maxFontSizeMultiplier={2} style={[styles.detail, { color: palette.secondary }]}>{t('moderation.author', { name: photo.author ?? t('moderation.deletedAccount') })}</Text>
-        {photo.submittedPosition && (
-          <Text maxFontSizeMultiplier={2} style={[styles.detail, { color: palette.secondary }]}>
-            {t('moderation.photoPosition', {
-              distance: meters(photo.submittedPosition, spot.coordinates),
-              accuracy: Math.round(photo.submittedPosition.accuracy),
-            })}
-          </Text>
+        {photo.hasPrivateImage ? (
+          <Pressable accessibilityRole="button" accessibilityLabel={t('moderation.enlargePhoto', { number: index + 1 })} onPress={onPreview}>
+            <ReviewImage id={photo.id} variant="thumbnail" headers={headers} />
+          </Pressable>
+        ) : (
+          <View style={[styles.expired, { backgroundColor: palette.surface }]}>
+            <Text maxFontSizeMultiplier={1.5} style={[styles.detail, styles.centered, { color: palette.secondary }]}>{t('moderation.photoExpired')}</Text>
+          </View>
         )}
-        {photo.status === 'approved' && (photo.public || photo.hasPrivateImage) && (
-          <Text maxFontSizeMultiplier={2} style={[styles.detail, { color: palette.secondary }]}>
-            {photo.public ? t('moderation.inGallery') : t('moderation.awaitingPublication')}
-          </Text>
+        {(spot.status === 'pending' || spot.status === 'published') && (
+          <View style={styles.photoActions}>
+            {actions.map((action) => (
+              <RoundButton
+                key={action}
+                label={decisionLabel({ kind: 'photo', action })}
+                icon={icons[action] ?? checkIcon}
+                color={action === 'approve' ? palette.success : removals.includes(action) ? palette.danger : undefined}
+                disabled={disabled}
+                onPress={() => onDecision({ kind: 'photo', action, id: photo.id, revision: photo.revision })}
+              />
+            ))}
+          </View>
         )}
       </View>
-      {photo.hasPrivateImage ? (
-        <Pressable accessibilityRole="button" accessibilityLabel={t('moderation.enlargePhoto', { number: index + 1 })} onPress={onPreview}>
-          <ReviewImage id={photo.id} variant="thumbnail" headers={headers} />
-        </Pressable>
-      ) : <Text maxFontSizeMultiplier={2} style={[styles.detail, { color: palette.secondary }]}>{t('moderation.photoExpired')}</Text>}
-      {(spot.status === 'pending' || spot.status === 'published') && actions.map((action) => (
-        <DecisionButton key={action} decision={{ kind: 'photo', action, id: photo.id, revision: photo.revision }} disabled={disabled} onPress={onDecision} />
-      ))}
+      <View style={styles.facts}>
+        <DistanceMark label={String(index + 1)} color={photoColor} from={photo.submittedPosition} to={spot.coordinates} />
+        <StatusBadge
+          status={awaiting ? 'pending' : photo.status}
+          label={awaiting ? t('moderation.awaitingPublication') : t(`status.photo.${photo.status}`)}
+        />
+      </View>
+      <PersonRow id={photo.authorId} nickname={photo.author ?? t('moderation.deletedAccount')} role={t('author.title')} />
+      {decision && <PersonRow id={decision.moderatorId} nickname={decision.moderator} role={t('moderation.moderator')} />}
     </View>
   );
 }
@@ -318,22 +336,27 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   center: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   message: { fontSize: 16, lineHeight: 22, textAlign: 'center', paddingHorizontal: 16 },
-  body: { paddingTop: 16, paddingHorizontal: 16, gap: 24 },
-  section: { gap: 12 },
-  title: { fontSize: 23, lineHeight: 30, fontWeight: '700' },
-  heading: { fontSize: 19, fontWeight: '700' },
+  body: { paddingHorizontal: 16, gap: 24 },
+  grow: { flex: 1 },
   text: { fontSize: 16, lineHeight: 22 },
   strong: { fontWeight: '600' },
   detail: { fontSize: 15, lineHeight: 20 },
-  map: { height: 200, borderRadius: 12, overflow: 'hidden' },
-  edit: { position: 'absolute', right: 8, bottom: 8 },
-  editButton: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-  editIcon: { width: 20, height: 20 },
-  legend: { gap: 8 },
-  legendRow: { flexDirection: 'row', gap: 8 },
-  legendText: { flex: 1 },
-  dot: { width: 12, height: 12, borderRadius: 6, marginTop: 4 },
-  actions: { gap: 12 },
-  photoCard: { padding: 16, gap: 12, borderRadius: 16 },
-  history: { paddingHorizontal: 16, paddingVertical: 12, gap: 4 },
+  centered: { textAlign: 'center' },
+  // The map reaches the edges of the screen.
+  map: { height: 280, marginHorizontal: -16 },
+  edit: { position: 'absolute', right: 12, bottom: 12 },
+  round: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
+  icon: { width: 22, height: 22 },
+  summary: { gap: 8 },
+  report: { flexDirection: 'row', alignItems: 'center', paddingLeft: 16, paddingVertical: 12 },
+  resolve: { width: 54, height: 44, alignItems: 'center', justifyContent: 'center' },
+  faded: { opacity: 0.5 },
+  people: { gap: 12 },
+  photo: { gap: 12 },
+  expired: { height: 180, borderRadius: 16, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 16 },
+  photoActions: { position: 'absolute', right: 12, bottom: 12, flexDirection: 'row', gap: 12 },
+  facts: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 16, rowGap: 8 },
+  footer: { flexDirection: 'row', gap: 12, paddingTop: 12, paddingHorizontal: 16, borderTopWidth: StyleSheet.hairlineWidth },
+  history: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 12 },
+  chevron: { width: 16, height: 16 },
 });

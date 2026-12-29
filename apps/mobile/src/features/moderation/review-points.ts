@@ -3,6 +3,8 @@ import { i18n } from '@bike-parking/i18n';
 import type { MapPin } from '../map/native-map';
 import type { MapRegion } from '../../state/store';
 
+export const authorColor = '#c2410c';
+export const photoColor = '#7c3aed';
 export const oldPlaceColor = '#6b7280';
 
 export function formatDistance(distance: number) {
@@ -15,18 +17,17 @@ export function meters(a: Coordinates, b: Coordinates) {
   return formatDistance(distanceMeters(a, b));
 }
 
-// The points that a moderator compares. Each has a line in the legend.
+// The points that a moderator compares. The marks on the page repeat their colors.
 export function reviewPoints({ spot, photos }: Pick<ModerationReview, 'spot' | 'photos'>, focusedPhoto?: string) {
   const { coordinates, originalCoordinates: original, submittedPosition: author } = spot;
-  const points: (MapPin & { detail?: string })[] = [];
+  const points: MapPin[] = [];
   if (author) {
     points.push({
       id: 'author',
       coordinates: { latitude: author.latitude, longitude: author.longitude },
       label: i18n.t('moderation.points.authorPin'),
       title: i18n.t('moderation.points.author'),
-      color: '#c2410c',
-      detail: i18n.t('moderation.points.authorDetail', { distance: meters(author, original), accuracy: Math.round(author.accuracy) }),
+      color: authorColor,
     });
   }
   if (distanceMeters(original, coordinates) >= 0.5) {
@@ -36,7 +37,6 @@ export function reviewPoints({ spot, photos }: Pick<ModerationReview, 'spot' | '
       label: 'P',
       title: i18n.t('moderation.points.original'),
       color: oldPlaceColor,
-      detail: i18n.t('moderation.points.originalDetail', { distance: meters(original, coordinates) }),
     });
   }
   // Photos with a decision would only clutter the map, unless the moderator has opened one of them.
@@ -47,8 +47,7 @@ export function reviewPoints({ spot, photos }: Pick<ModerationReview, 'spot' | '
       coordinates: { latitude: position.latitude, longitude: position.longitude },
       label: String(index + 1),
       title: i18n.t('moderation.points.photo', { number: index + 1 }),
-      color: '#7c3aed',
-      detail: i18n.t('moderation.points.photoDetail', { distance: meters(position, coordinates), accuracy: Math.round(position.accuracy) }),
+      color: photoColor,
     });
   });
   points.push({ id: 'current', coordinates, label: 'P', title: i18n.t('moderation.points.current'), color: '#1d7a3e' });

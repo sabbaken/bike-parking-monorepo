@@ -7,7 +7,7 @@ import { router, useLocalSearchParams, usePreventRemove } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { ListGroup } from '../features/parking/list-group';
+import { GroupTitle, ListGroup } from '../features/parking/list-group';
 import { reportReason } from '../features/reports/labels';
 import { ScreenHeader } from '../features/submissions/screen-header';
 import { submissionMessage } from '../features/submissions/submission-labels';
@@ -31,7 +31,6 @@ export default function ReportScreen() {
   const insets = useSafeAreaInsets();
   const reasons: readonly ReportReason[] = photo ? photoReportReasons : spotReportReasons;
   const canSend = !!reason && (reason !== 'other' || !!comment.trim()) && !pending;
-  const headingStyle = [styles.heading, { color: palette.text }];
 
   function choose(target?: string) {
     // The parking and its photos have different reasons.
@@ -77,7 +76,7 @@ export default function ReportScreen() {
       >
         {photos.length > 0 && (
           <View style={styles.section}>
-            <Text maxFontSizeMultiplier={2} accessibilityRole="header" style={headingStyle}>{t('report.target')}</Text>
+            <GroupTitle>{t('report.target')}</GroupTitle>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.strip} contentContainerStyle={styles.targets}>
               <Target label={t('parking.title')} selected={!photo} onPress={() => choose()}>
                 <Image source={require('../../assets/map-pin.svg')} tintColor={palette.text} style={styles.pin} />
@@ -102,31 +101,26 @@ export default function ReportScreen() {
             </ScrollView>
           </View>
         )}
+        <ListGroup title={t('report.reason')}>
+          {reasons.map((value) => (
+            <Pressable
+              key={value}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: reason === value }}
+              onPress={() => setReason(value)}
+              style={({ pressed }) => [styles.row, pressed && { backgroundColor: palette.border }]}
+            >
+              <Text maxFontSizeMultiplier={2} style={[styles.text, styles.rowLabel, { color: palette.text }]}>
+                {reportReason(value, !!photo)}
+              </Text>
+              {reason === value
+                ? <Image source={require('../../assets/check.svg')} tintColor={palette.accent} style={styles.check} />
+                : <View style={styles.check} />}
+            </Pressable>
+          ))}
+        </ListGroup>
         <View style={styles.section}>
-          <Text maxFontSizeMultiplier={2} accessibilityRole="header" style={headingStyle}>{t('report.reason')}</Text>
-          <ListGroup>
-            {reasons.map((value) => (
-              <Pressable
-                key={value}
-                accessibilityRole="radio"
-                accessibilityState={{ checked: reason === value }}
-                onPress={() => setReason(value)}
-                style={({ pressed }) => [styles.row, pressed && { backgroundColor: palette.border }]}
-              >
-                <Text maxFontSizeMultiplier={2} style={[styles.text, styles.rowLabel, { color: palette.text }]}>
-                  {reportReason(value, !!photo)}
-                </Text>
-                {reason === value
-                  ? <Image source={require('../../assets/check.svg')} tintColor={palette.accent} style={styles.check} />
-                  : <View style={styles.check} />}
-              </Pressable>
-            ))}
-          </ListGroup>
-        </View>
-        <View style={styles.section}>
-          <Text maxFontSizeMultiplier={2} style={headingStyle}>
-            {t(reason === 'other' ? 'report.commentRequired' : 'report.comment')}
-          </Text>
+          <GroupTitle>{t(reason === 'other' ? 'report.commentRequired' : 'report.comment')}</GroupTitle>
           <TextInput
             accessibilityLabel={t('report.comment')}
             maxFontSizeMultiplier={2}
@@ -166,10 +160,9 @@ function Target({ label, selected, onPress, children }: {
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   body: { paddingTop: 16, paddingHorizontal: 16, gap: 24 },
-  section: { gap: 12 },
-  heading: { fontSize: 17, lineHeight: 22, fontWeight: '600' },
+  section: { gap: 8 },
   text: { fontSize: 16, lineHeight: 22 },
-  hint: { fontSize: 14, lineHeight: 20 },
+  hint: { fontSize: 14, lineHeight: 20, paddingHorizontal: 16 },
   // The strip reaches the edges of the screen.
   strip: { marginHorizontal: -16 },
   targets: { gap: 8, paddingHorizontal: 16 },

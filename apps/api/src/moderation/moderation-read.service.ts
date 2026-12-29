@@ -178,7 +178,7 @@ export class ModerationReadService {
     };
     const [photos, nearby, history, reports] = await Promise.all([
       this.db.query<ModerationReview['photos']>(
-        `SELECT p.id, u.nickname AS author, p.status, p.moderation_revision AS revision,
+        `SELECT p.id, u.nickname AS author, p.author_id AS "authorId", p.status, p.moderation_revision AS revision,
            (p.private_deleted_at IS NULL) AS "hasPrivateImage", (p.public_key IS NOT NULL) AS public,
            CASE WHEN p.submitted_position IS NOT NULL THEN json_build_object(
              'latitude', ST_Y(p.submitted_position), 'longitude', ST_X(p.submitted_position),
@@ -193,7 +193,7 @@ export class ModerationReadService {
           createdAt: Date;
         })[]
       >(
-        `SELECT id, moderator_nickname AS moderator, action,
+        `SELECT id, moderator_nickname AS moderator, moderator_id AS "moderatorId", action,
            CASE WHEN photo_id IS NULL THEN 'spot' ELSE 'photo' END AS kind,
            coalesce(photo_id, spot_id) AS "targetId", created_at AS "createdAt"
          FROM moderation_actions WHERE spot_id = $1 ORDER BY created_at DESC, id DESC LIMIT 50`,

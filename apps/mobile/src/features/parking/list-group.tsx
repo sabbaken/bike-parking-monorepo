@@ -3,12 +3,18 @@ import { Children, Fragment, type ReactNode } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
 import { usePalette } from '../../lib/appearance';
 
+/** The title of a group, on the same line as the text inside the cards. */
+export function GroupTitle({ children }: { children: string }) {
+  const palette = usePalette();
+  return <Text maxFontSizeMultiplier={2} accessibilityRole="header" style={[styles.title, { color: palette.secondary }]}>{children}</Text>;
+}
+
 /** Related rows on one card. */
 export function ListGroup({ title, children }: { title?: string; children: ReactNode }) {
   const palette = usePalette();
   return (
     <View style={styles.group}>
-      {title && <Text maxFontSizeMultiplier={2} accessibilityRole="header" style={[styles.title, { color: palette.secondary }]}>{title}</Text>}
+      {title && <GroupTitle>{title}</GroupTitle>}
       <View style={[styles.rows, { backgroundColor: palette.surface }]}>
         {Children.toArray(children).map((row, index) => (
           <Fragment key={index}>
