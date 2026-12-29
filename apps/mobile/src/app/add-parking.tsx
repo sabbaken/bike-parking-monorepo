@@ -24,6 +24,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useDispatch, useSelector } from 'react-redux';
 import { isActiveAdmin } from '../features/moderation/access';
 import { PillButton } from '../features/parking/pill-button';
+import { RoundButton } from '../features/round-button';
 import { deleteDraftPhoto, parkingForm } from '../features/submissions/draft-files';
 import { ParkingPinMap } from '../features/submissions/parking-pin-map';
 import { ScreenHeader } from '../features/submissions/screen-header';
@@ -287,15 +288,9 @@ export default function AddParkingScreen() {
           {form.coordinates ? (
             <>
               <ParkingPinMap key={form.mapRevision} initialPoint={form.coordinates} onPointChange={choose} />
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={t('submission.expandMap')}
-                hitSlop={6}
-                onPress={() => router.push('/select-position')}
-                style={styles.expand}
-              >
-                <Image source={require('../../assets/expand.svg')} style={styles.expandIcon} />
-              </Pressable>
+              <View style={styles.expand}>
+                <RoundButton label={t('submission.expandMap')} icon={require('../../assets/expand.svg')} onPress={() => router.push('/select-position')} />
+              </View>
             </>
           ) : measuring && <ActivityIndicator accessibilityLabel={t('submission.measuringLocation')} color={palette.secondary} style={styles.screen} />}
         </View>
@@ -345,7 +340,7 @@ export default function AddParkingScreen() {
                       accessibilityLabel={t('camera.capture')}
                       disabled={sending}
                       onPress={() => router.push('/parking-camera')}
-                      style={({ pressed }) => [styles.photo, styles.addPhoto, { backgroundColor: palette.text, opacity: sending ? 0.5 : pressed ? 0.8 : 1 }]}
+                      style={({ pressed }) => [styles.photo, styles.addPhoto, { backgroundColor: pressed ? palette.textPressed : palette.text, opacity: sending ? 0.5 : 1 }]}
                     >
                       <Image source={cameraIcon} tintColor={palette.background} style={styles.cameraIcon} />
                     </Pressable>
@@ -404,8 +399,7 @@ const styles = StyleSheet.create({
   body: { flexGrow: 1, paddingTop: 24, paddingHorizontal: 16, gap: 24 },
   section: { gap: 10 },
   map: { height: 200, marginTop: 24, marginHorizontal: 16, overflow: 'hidden', borderRadius: 12 },
-  expand: { position: 'absolute', top: 6, left: 6, width: 36, height: 36, borderRadius: 8, backgroundColor: '#333', alignItems: 'center', justifyContent: 'center' },
-  expandIcon: { width: 20, height: 20 },
+  expand: { position: 'absolute', top: 12, left: 12 },
   hint: { fontSize: 14, lineHeight: 19, paddingHorizontal: 16 },
   mapHint: { marginTop: -14 },
   moderation: { marginTop: 'auto' },

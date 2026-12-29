@@ -12,6 +12,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useDispatch, useSelector } from 'react-redux';
 import { NativeParkingMap, type CameraChange, type NativeMapRef } from '../../features/map/native-map';
 import { cameraZoom, startRegion, toViewport, viewportForRegion } from '../../features/map/viewport';
+import { FloatingButton } from '../../features/floating-button';
 import { Toast } from '../../features/toast';
 import { apiUrl } from '../../lib/api-url';
 import { usePalette } from '../../lib/appearance';
@@ -244,22 +245,23 @@ export default function MapScreen() {
         </Pressable>
       )}
       <View style={[styles.actions, { bottom: tabBarInset + addButtonBottom }]} pointerEvents="box-none">
-        <Pressable
-          accessibilityRole="button"
+        <FloatingButton
           accessibilityLabel={t('location.mine')}
           accessibilityState={{ selected: following, busy: centering }}
           disabled={centering}
           onPress={() => void center()}
-          style={[styles.location, { backgroundColor: following ? '#0758e6' : '#111' }]}
+          color={following ? '#0758e6' : '#111'}
+          placement={styles.locationPlace}
+          style={styles.location}
         >
           <Image source={require('../../../assets/location-arrow.svg')} style={styles.icon} />
-        </Pressable>
-        <Pressable accessibilityRole="button" onPress={addParking} onLayout={(event) => setAddHeight(event.nativeEvent.layout.height)} style={styles.add}>
+        </FloatingButton>
+        <FloatingButton color="#111" onPress={addParking} onLayout={(event) => setAddHeight(event.nativeEvent.layout.height)} style={styles.add}>
           <View style={styles.addIcon}>
             <Image source={require('../../../assets/plus.svg')} style={styles.icon} />
           </View>
           <Text maxFontSizeMultiplier={2} style={styles.addLabel}>{t('map.addParking')}</Text>
-        </Pressable>
+        </FloatingButton>
       </View>
     </View>
   );
@@ -268,8 +270,9 @@ export default function MapScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1 },
   actions: { position: 'absolute', left: 20, right: 20, gap: Platform.OS === 'ios' ? attributionGap : 20 },
-  location: { alignSelf: 'flex-end', marginRight: 6, width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-  add: { backgroundColor: '#111', minHeight: addButtonHeight, borderRadius: 25, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 52, paddingVertical: 10 },
+  locationPlace: { alignSelf: 'flex-end', marginRight: 6 },
+  location: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  add: { minHeight: addButtonHeight, borderRadius: 25, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 52, paddingVertical: 10 },
   addIcon: { position: 'absolute', left: 20, top: 0, bottom: 0, justifyContent: 'center' },
   icon: { width: 20, height: 20 },
   addLabel: { color: '#fff', fontSize: 16, fontWeight: '600', letterSpacing: 0.3, textAlign: 'center' },

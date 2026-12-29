@@ -2,7 +2,6 @@ import { photoDecisionSchema, spotDecisionSchema, type ModerationReview, type Ph
 import { useTranslation } from '@bike-parking/i18n';
 import { ApiError, moderationDecisionOptions, moderationKeys, moderationReviewOptions, parkingKeys, resolveReportOptions } from '@bike-parking/queries';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { GlassView, isLiquidGlassAvailable } from 'expo-glass-effect';
 import { Image, type ImageSource } from 'expo-image';
 import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -17,6 +16,7 @@ import { NativeParkingMap } from '../../features/map/native-map';
 import { ListGroup } from '../../features/parking/list-group';
 import { LoadError, LoadErrorState } from '../../features/parking/load-error';
 import { PillButton } from '../../features/parking/pill-button';
+import { RoundButton } from '../../features/round-button';
 import { StatusBadge } from '../../features/parking/status-badge';
 import { reportReason } from '../../features/reports/labels';
 import { apiUrl } from '../../lib/api-url';
@@ -30,7 +30,6 @@ type HistoryEntry = ModerationReview['history'][number];
 const removals: Decision['action'][] = ['reject', 'archive', 'hide'];
 // The other reasons say nothing new to a moderator who has opened the submission.
 const notableReasons = ['possible_duplicate', 'mocked_position', 'import'];
-const glass = isLiquidGlassAvailable();
 const checkIcon: ImageSource = require('../../../assets/check.svg');
 const closeIcon: ImageSource = require('../../../assets/close.svg');
 const undoIcon: ImageSource = require('../../../assets/undo.svg');
@@ -257,23 +256,6 @@ export default function ModerationReviewScreen() {
   );
 }
 
-function RoundButton({ label, icon, color, disabled, onPress }: {
-  label: string;
-  icon: ImageSource;
-  color?: string;
-  disabled: boolean;
-  onPress: () => void;
-}) {
-  const palette = usePalette();
-  return (
-    <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityState={{ disabled }} disabled={disabled} onPress={onPress}>
-      <GlassView isInteractive style={[styles.round, !glass && { backgroundColor: palette.surface }]}>
-        <Image source={icon} tintColor={disabled ? palette.secondary : color ?? palette.text} style={styles.icon} />
-      </GlassView>
-    </Pressable>
-  );
-}
-
 // Only the buttons are on the photo, the details are under it.
 function PhotoReview({ photo, index, spot, decision, headers, disabled, onPreview, onDecision }: {
   photo: Photo;
@@ -346,7 +328,6 @@ const styles = StyleSheet.create({
   // The map reaches the edges of the screen.
   map: { height: 280, marginHorizontal: -16 },
   edit: { position: 'absolute', right: 12, bottom: 12 },
-  round: { width: 48, height: 48, borderRadius: 24, alignItems: 'center', justifyContent: 'center' },
   icon: { width: 22, height: 22 },
   summary: { gap: 8 },
   report: { flexDirection: 'row', alignItems: 'center', paddingLeft: 16, paddingVertical: 12 },

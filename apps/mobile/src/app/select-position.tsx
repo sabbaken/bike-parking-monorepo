@@ -2,9 +2,10 @@ import { useTranslation } from '@bike-parking/i18n';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { useRef, useState } from 'react';
-import { AccessibilityInfo, Alert, Pressable, StyleSheet, Text, View } from 'react-native';
+import { AccessibilityInfo, Alert, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useDispatch, useSelector } from 'react-redux';
+import { FloatingButton } from '../features/floating-button';
 import type { NativeMapRef } from '../features/map/native-map';
 import { ParkingPinMap, pinZoom } from '../features/submissions/parking-pin-map';
 import { ScreenHeader } from '../features/submissions/screen-header';
@@ -78,16 +79,17 @@ export default function SelectPositionScreen() {
             }}
             bottomInset={insets.bottom}
           />
-          <Pressable
-            accessibilityRole="button"
+          <FloatingButton
             accessibilityLabel={t('location.mine')}
             accessibilityState={{ disabled: centering, busy: centering }}
             disabled={centering}
             onPress={() => void center()}
-            style={[styles.location, { bottom: insets.bottom + 32 }]}
+            color="#111"
+            placement={[styles.locationPlace, { bottom: insets.bottom + 32 }]}
+            style={styles.location}
           >
             <Image source={require('../../assets/location-arrow.svg')} style={styles.locationIcon} />
-          </Pressable>
+          </FloatingButton>
         </View>
       )}
     </View>
@@ -99,6 +101,7 @@ const styles = StyleSheet.create({
   // Fits two lines, so that the map keeps its size when the message changes.
   hint: { minHeight: 56, justifyContent: 'center', paddingHorizontal: 16, paddingVertical: 6 },
   hintText: { fontSize: 16, lineHeight: 21, textAlign: 'center' },
-  location: { position: 'absolute', right: 20, width: 44, height: 44, borderRadius: 22, backgroundColor: '#111', alignItems: 'center', justifyContent: 'center' },
+  locationPlace: { position: 'absolute', right: 20 },
+  location: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   locationIcon: { width: 20, height: 20 },
 });

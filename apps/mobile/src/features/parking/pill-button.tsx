@@ -18,6 +18,8 @@ export function PillButton({ label, onPress, icon, originalIcon = false, seconda
   const palette = usePalette();
   const quiet = secondary || danger;
   const color = danger ? palette.danger : quiet ? palette.text : palette.background;
+  const background = quiet ? palette.border : palette.text;
+  const pressedBackground = quiet ? palette.borderPressed : palette.textPressed;
   return (
     <Pressable
       accessibilityRole="button"
@@ -27,7 +29,7 @@ export function PillButton({ label, onPress, icon, originalIcon = false, seconda
       style={({ pressed }) => [
         styles.button,
         icon && styles.withIcon,
-        { backgroundColor: quiet ? palette.border : palette.text, opacity: disabled ? 0.5 : pressed ? 0.8 : 1 },
+        { backgroundColor: pressed ? pressedBackground : background, opacity: disabled ? 0.5 : 1 },
       ]}
     >
       {icon && <Image source={icon} tintColor={originalIcon ? undefined : color} contentFit="contain" style={styles.icon} />}

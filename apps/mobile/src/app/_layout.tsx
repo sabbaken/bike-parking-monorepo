@@ -85,11 +85,7 @@ function Navigator() {
             statusBarStyle: Platform.OS === 'ios' ? 'auto' : undefined,
           }} />
         ))}
-        <Stack.Screen name="select-position" options={{
-          presentation: 'fullScreenModal',
-          ...nativeHeader,
-          statusBarStyle: Platform.OS === 'ios' ? 'auto' : undefined,
-        }} />
+        <Stack.Screen name="select-position" options={{ presentation: 'modal', ...nativeHeader }} />
       </Stack.Protected>
       <Stack.Protected guard={!onboarded}>
         <Stack.Screen name="onboarding" options={{ headerShown: false, gestureEnabled: false, contentStyle: { backgroundColor: welcomeBackground } }} />
