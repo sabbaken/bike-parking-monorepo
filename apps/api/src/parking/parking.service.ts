@@ -8,6 +8,7 @@ import type {
 } from '@bike-parking/contracts';
 import { DataSource } from 'typeorm';
 import { MediaStorageService } from '../media/media-storage.service';
+import { shownSpotId, spotsShownAs } from './merged-spots';
 
 interface MapRow extends Coordinates {
   id: string;
@@ -63,7 +64,8 @@ export class ParkingService {
            ST_Transform(ST_SetSRID(ST_MakePoint(
              ST_X(location), greatest(-85.051129, least(85.051129, ST_Y(location)))
            ), 4326), 3857) AS projected
-         FROM parking_spots WHERE status = 'published' AND (
+         FROM parking_spots s WHERE status = 'published'
+           AND (merged_into IS NULL OR ${shownSpotId('s')} = id) AND (
            ($1::double precision <= $3::double precision AND location && ST_MakeEnvelope($1,$2,$3,$4,4326))
            OR ($1 > $3 AND (location && ST_MakeEnvelope($1,$2,180,$4,4326)
                             OR location && ST_MakeEnvelope(-180,$2,$3,$4,4326)))
@@ -72,8 +74,9 @@ export class ParkingService {
        cells AS (
          SELECT *, floor(ST_X(projected) / $5) AS cell_x, floor(ST_Y(projected) / $5) AS cell_y,
            id IN (
-             SELECT spot_id FROM parking_photos WHERE status = 'approved'
-               AND public_key IS NOT NULL AND public_thumbnail_key IS NOT NULL
+             SELECT ${shownSpotId('owner')} FROM parking_photos p JOIN parking_spots owner ON owner.id = p.spot_id
+             WHERE owner.status = 'published' AND p.status = 'approved'
+               AND p.public_key IS NOT NULL AND p.public_thumbnail_key IS NOT NULL
            ) AS has_photos
          FROM visible
        )
@@ -130,10 +133,11 @@ export class ParkingService {
              'placeholder', p.placeholder
            ) ORDER BY p.created_at, p.id)
            FROM parking_photos p
-           WHERE p.spot_id = s.id AND p.status = 'approved'
+           WHERE p.spot_id IN ${spotsShownAs('s.id')} AND p.status = 'approved'
              AND p.public_key IS NOT NULL AND p.public_thumbnail_key IS NOT NULL
          ), '[]'::json) AS photos
-       FROM parking_spots s WHERE s.id = $1 AND s.status = 'published'`,
+       FROM parking_spots requested JOIN parking_spots s ON s.id = ${shownSpotId('requested')}
+       WHERE requested.id = $1 AND requested.status = 'published'`,
       [id],
     );
     if (!spot) throw new NotFoundException({ code: 'NOT_FOUND' });

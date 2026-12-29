@@ -1,5 +1,7 @@
 import { DataSource } from 'typeorm';
 import { databaseOptions } from '../src/database/data-source';
+import { ParkingService } from '../src/parking/parking.service';
+import { mergeSpots } from '../src/parking-sync/merge-spots';
 import type { SourceParking } from '../src/parking-sync/provider';
 import { syncRegion } from '../src/parking-sync/sync-region';
 
@@ -146,6 +148,56 @@ function parking(
     expect(await sync([parking('node/2', 25)], { region: 'LT' })).toMatchObject(
       { missing: 0, archived: 0 },
     );
+  });
+
+  it('shows nearby spots as one with all their photos until they are gone', async () => {
+    const service = new ParkingService(db, {
+      publicUrl: async (key: string) => key,
+    } as any);
+    const shown = async () => {
+      const { markers } = await service.map({
+        west: 20.9,
+        south: 51.9,
+        east: 21.1,
+        north: 52.1,
+        zoom: 18,
+      });
+      return markers.map(({ id }) => id).sort();
+    };
+    // About 5.5 m between neighbours: the last one is too far from the user spot.
+    const other = parking('node/9', 25);
+    const imported = [parking('node/1', 21.00008), parking('node/2', 21.00016)];
+    await sync([...imported, other]);
+    const user = await addUserSpot(21);
+    const [first, second] = (await spots()).map(
+      ({ spot_id }: { spot_id: string }) => spot_id,
+    );
+    await db.query(
+      `INSERT INTO parking_photos (spot_id, private_key, private_thumbnail_key, public_key, public_thumbnail_key, status)
+       SELECT id, id::text, id || 't', id::text, id || 't', 'approved' FROM unnest($1::uuid[]) AS id`,
+      [[user, first]],
+    );
+
+    expect(await mergeSpots(db)).toEqual({ merged: 1, changed: 1 });
+    expect(await mergeSpots(db)).toEqual({ merged: 1, changed: 0 });
+    expect(await shown()).toEqual([user, second].sort());
+    for (const id of [user, first]) {
+      const spot = await service.spot(id);
+      expect(spot.id).toBe(user);
+      expect(spot.photos.map(({ url }) => url).sort()).toEqual(
+        [user, first].sort(),
+      );
+    }
+
+    // Without the shown spot the others are back at once, and the next run merges them with each other.
+    await db.query(
+      "UPDATE parking_spots SET status = 'archived' WHERE id = $1",
+      [user],
+    );
+    expect(await shown()).toEqual([first, second].sort());
+    expect((await service.spot(first)).photos).toHaveLength(1);
+    expect(await mergeSpots(db)).toEqual({ merged: 1, changed: 2 });
+    expect(await shown()).toEqual([first]);
   });
 
   it('refuses an empty answer and a mass removal', async () => {

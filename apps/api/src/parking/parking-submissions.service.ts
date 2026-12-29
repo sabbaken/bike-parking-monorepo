@@ -27,6 +27,7 @@ import type { Request } from 'express';
 import { DataSource, type EntityManager } from 'typeorm';
 import { MediaStorageService } from '../media/media-storage.service';
 import { processPhoto } from '../media/photo-processing';
+import { shownSpotId, spotsShownAs } from './merged-spots';
 import { readParkingUpload } from './parking-multipart';
 
 interface OwnRow {
@@ -91,24 +92,26 @@ export class ParkingSubmissionsService
     if (this.cleanupTimer) clearInterval(this.cleanupTimer);
   }
 
-  async nearby(coordinates: Coordinates, manager = this.db.manager) {
+  // Moderators also need the spots that are merged into another one.
+  async nearby(coordinates: Coordinates, withMerged = false) {
     const rows: {
       id: string;
       number: number;
       latitude: number;
       longitude: number;
       distance: number;
-    }[] = await manager.query(
+    }[] = await this.db.query(
       `WITH target AS (SELECT ST_SetSRID(ST_Point($1, $2), 4326)::geography AS point)
          SELECT id, number, ST_Y(location) AS latitude, ST_X(location) AS longitude,
            ST_Distance(location::geography, point) AS distance
-         FROM parking_spots, target
-         WHERE status = 'published' AND ST_DWithin(location::geography, point, $3)
+         FROM parking_spots s, target
+         WHERE status = 'published' AND ($4::boolean OR ${shownSpotId('s')} = id) AND ST_DWithin(location::geography, point, $3)
          ORDER BY distance, number LIMIT 10`,
       [
         coordinates.longitude,
         coordinates.latitude,
         submissionLimits.duplicateRadiusMeters,
+        withMerged,
       ],
     );
     return {
@@ -222,6 +225,7 @@ export class ParkingSubmissionsService
   }
 
   // Photos in moderation take a place too. Rejected and hidden ones free it.
+  // Merged spots have one gallery, so they share the limits.
   async photoAccess(
     authorId: string,
     spotId: string,
@@ -232,7 +236,7 @@ export class ParkingSubmissionsService
         `SELECT EXISTS (SELECT 1 FROM "user" WHERE id = $1 AND status = 'active') AS active,
            count(p.id)::int AS total, count(p.id) FILTER (WHERE p.author_id = $1)::int AS own
          FROM parking_spots s LEFT JOIN parking_photos p
-           ON p.spot_id = s.id AND p.status IN ('pending', 'approved')
+           ON p.spot_id IN ${spotsShownAs(shownSpotId('s'))} AND p.status IN ('pending', 'approved')
          WHERE s.id = $2 AND s.status = 'published' GROUP BY s.id`,
         [authorId, spotId],
       );
@@ -357,7 +361,9 @@ export class ParkingSubmissionsService
       await this.lockAttempt(manager, attemptId);
       // Simultaneous uploads for one parking must not exceed the limit together.
       await manager.query(
-        'SELECT id FROM parking_spots WHERE id = $1 FOR UPDATE',
+        `SELECT id FROM parking_spots WHERE id IN (
+           SELECT unnest(ARRAY[s.id, ${shownSpotId('s')}]) FROM parking_spots s WHERE s.id = $1
+         ) ORDER BY id FOR UPDATE`,
         [spotId],
       );
       await requireAccess(manager);

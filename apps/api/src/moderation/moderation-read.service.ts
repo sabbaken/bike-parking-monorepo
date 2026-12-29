@@ -145,7 +145,7 @@ export class ModerationReadService {
          WHERE p.spot_id = $1 AND p.status <> 'deleted' ORDER BY p.created_at, p.id`,
         [id],
       ),
-      this.submissions.nearby(spot.coordinates),
+      this.submissions.nearby(spot.coordinates, true),
       this.db.query<
         (Omit<ModerationReview['history'][number], 'createdAt'> & {
           createdAt: Date;

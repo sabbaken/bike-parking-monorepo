@@ -5,6 +5,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { parseArgs } from 'node:util';
 import { Logger } from '@nestjs/common';
 import db from '../database/data-source';
+import { mergeSpots } from './merge-spots';
 import { osmProvider } from './osm-provider';
 import { step } from './progress';
 import type { ParkingProvider } from './provider';
@@ -14,6 +15,7 @@ const providers: ParkingProvider[] = [osmProvider];
 const syncInterval = '1 month';
 // Also counts runs that never finished, so a crash doesn't make the worker download the same file in a loop.
 const retryInterval = '1 day';
+const mergeInterval = 24 * 60 * 60 * 1000;
 const checkEvery = 60 * 60 * 1000;
 const checkAfterError = 60 * 1000;
 
@@ -62,6 +64,10 @@ async function run(
   }
 }
 
+async function merge() {
+  logger.log(`Merging spots: done. ${JSON.stringify(await mergeSpots(db))}`);
+}
+
 async function isDue({ source }: ParkingProvider, region: string) {
   const [{ due }]: { due: boolean }[] = await db.query(
     `SELECT NOT EXISTS (
@@ -79,13 +85,22 @@ async function watch() {
   for (const entry of await readdir(tmpdir()))
     if (entry.startsWith('parking-sync-'))
       await rm(join(tmpdir(), entry), { recursive: true, force: true });
+  // Merges once after a start, then daily and after every import.
+  let mergeAt = 0;
   for (;;) {
     let pause = checkEvery;
     try {
       if (!db.isInitialized) await db.initialize();
       for (const provider of providers)
         for (const region of provider.regions)
-          if (await isDue(provider, region)) await run(provider, region);
+          if (await isDue(provider, region)) {
+            await run(provider, region);
+            mergeAt = 0;
+          }
+      if (Date.now() >= mergeAt) {
+        await merge();
+        mergeAt = Date.now() + mergeInterval;
+      }
     } catch (error) {
       logger.error(error instanceof Error ? error.message : String(error));
       pause = checkAfterError;
@@ -102,9 +117,19 @@ async function main() {
       source: { type: 'string', default: osmProvider.source },
       'dry-run': { type: 'boolean' },
       'allow-mass-removal': { type: 'boolean' },
+      'merge-only': { type: 'boolean' },
     },
   });
   if (values.watch) return watch();
+  if (values['merge-only']) {
+    await db.initialize();
+    try {
+      await merge();
+    } finally {
+      await db.destroy();
+    }
+    return;
+  }
 
   const provider = providers.find(({ source }) => source === values.source);
   if (!provider) throw new Error(`Unknown source ${values.source}`);
@@ -124,6 +149,7 @@ async function main() {
       });
       if (!succeeded) process.exitCode = 1;
     }
+    if (!values['dry-run']) await merge();
   } finally {
     await db.destroy();
   }
