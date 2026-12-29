@@ -12,9 +12,9 @@ export default function TabsLayout() {
         <NativeTabs.Trigger.Icon sf="map" md="map" />
         <NativeTabs.Trigger.Label>{t('tabs.map')}</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="my-spots">
-        <NativeTabs.Trigger.Icon sf="mappin.circle" md="place" />
-        <NativeTabs.Trigger.Label>{t('tabs.mySpots')}</NativeTabs.Trigger.Label>
+      <NativeTabs.Trigger name="leaderboard">
+        <NativeTabs.Trigger.Icon sf="trophy" md="trophy" />
+        <NativeTabs.Trigger.Label>{t('tabs.leaderboard')}</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="moderation" hidden={!isActiveAdmin(session?.user)}>
         <NativeTabs.Trigger.Icon sf="checkmark.shield" md="verified_user" />

@@ -8,3 +8,4 @@ export * from './auth';
 export * from './parking';
 export * from './submissions';
 export * from './moderation';
+export * from './leaderboard';

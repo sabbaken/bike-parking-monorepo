@@ -21,7 +21,7 @@ export const en: Translation = {
   },
   tabs: {
     map: 'Map',
-    mySpots: 'My spots',
+    leaderboard: 'Top cities',
     moderation: 'Moderation',
     settings: 'Settings',
   },
@@ -90,7 +90,18 @@ export const en: Translation = {
     allUnavailable: 'Photos unavailable',
     unavailable: 'Photo unavailable',
   },
+  leaderboard: {
+    global: 'World',
+    myCountry: 'My country',
+    hint: 'Counts parking spots with photos.',
+    loadFailed: 'Couldn’t load the leaderboard',
+    emptyTitle: 'No cities yet',
+    empty: 'Cities appear here once they have parking spots with photos.',
+    noCountryTitle: 'Country unknown',
+    noCountry: 'We couldn’t determine which country you’re in.',
+  },
   mySpots: {
+    title: 'My spots',
     loadFailed: 'Couldn’t load. Try again',
     emptyTitle: 'No spots yet',
     empty: 'Your parking spots and their review results will appear here.',

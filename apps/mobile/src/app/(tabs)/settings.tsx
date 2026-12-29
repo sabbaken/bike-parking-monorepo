@@ -140,6 +140,7 @@ export default function SettingsScreen() {
               <Avatar uri={user.image} name={user.name} />
               <Text maxFontSizeMultiplier={2} style={[styles.name, { color: palette.text }]}>{user.name}</Text>
             </View>
+            <ListRow label={t('mySpots.title')} chevron onPress={() => router.push('/my-spots')} />
           </ListGroup>
         ) : session.isPending ? <ActivityIndicator color={palette.secondary} /> : session.error ? (
           <LoadError message={t('settings.accountLoadFailed')} onRetry={() => void session.refetch()} />

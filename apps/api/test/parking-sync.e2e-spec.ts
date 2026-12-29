@@ -1,5 +1,6 @@
 import { DataSource } from 'typeorm';
 import { databaseOptions } from '../src/database/data-source';
+import { LeaderboardService } from '../src/leaderboard/leaderboard.service';
 import { ParkingService } from '../src/parking/parking.service';
 import { mergeSpots } from '../src/parking-sync/merge-spots';
 import type { SourceParking } from '../src/parking-sync/provider';
@@ -50,7 +51,7 @@ function parking(
     db = await new DataSource({ ...databaseOptions, url } as any).initialize();
     await db.runMigrations();
   });
-  beforeEach(() => db.query('TRUNCATE parking_spots, "user" CASCADE'));
+  beforeEach(() => db.query('TRUNCATE parking_spots, cities, "user" CASCADE'));
   afterAll(() => db?.destroy());
 
   it('creates spots once and saves nothing in a dry run', async () => {
@@ -198,6 +199,112 @@ function parking(
     expect((await service.spot(first)).photos).toHaveLength(1);
     expect(await mergeSpots(db)).toEqual({ merged: 1, changed: 2 });
     expect(await shown()).toEqual([first]);
+  });
+
+  it('ranks cities by shown parkings with photos', async () => {
+    const addSpots = async (city: string, country: string, count: number) => {
+      await db.query(
+        `WITH city AS (
+           INSERT INTO cities (provider, provider_id, country_code, names, country_names)
+           VALUES ('test', $1, $2, jsonb_build_object('en', $1::text), jsonb_build_object('en', $2::text)) RETURNING id
+         ), spot AS (
+           INSERT INTO parking_spots (location, status)
+           SELECT ST_SetSRID(ST_Point(21, 52), 4326), 'published' FROM generate_series(1, $3::int)
+           RETURNING id, location
+         ), photo AS (
+           INSERT INTO parking_photos (spot_id, private_key, private_thumbnail_key, public_key, public_thumbnail_key, status)
+           SELECT id, id::text, id || 't', id::text, id || 't', 'approved' FROM spot
+         )
+         INSERT INTO parking_spot_cities (spot_id, location, city_id)
+         SELECT spot.id, spot.location, city.id FROM spot, city`,
+        [city, country, count],
+      );
+      const rows: { id: string }[] = await db.query(
+        `SELECT spot_id AS id FROM parking_spot_cities found JOIN cities c ON c.id = found.city_id
+         WHERE c.provider_id = $1`,
+        [city],
+      );
+      return rows.map(({ id }) => id);
+    };
+    const ranking = async (country?: string) => {
+      const { cities } = await new LeaderboardService(db).cities(country);
+      return cities.map(({ rank, name, count }) => [rank, name.en, count]);
+    };
+    const [merged, into] = await addSpots('Warsaw', 'PL', 3);
+    const [moved] = await addSpots('Gdansk', 'PL', 2);
+    await addSpots('Berlin', 'DE', 4);
+    await addSpots('Vilnius', 'LT', 3);
+
+    expect(await ranking()).toEqual([
+      [1, 'Berlin', 4],
+      [2, 'Vilnius', 3],
+      [2, 'Warsaw', 3],
+      [4, 'Gdansk', 2],
+    ]);
+    // Two parkings shown as one count once, and a moved one waits for its new city.
+    await db.query('UPDATE parking_spots SET merged_into = $2 WHERE id = $1', [
+      merged,
+      into,
+    ]);
+    await db.query(
+      'UPDATE parking_spots SET location = ST_SetSRID(ST_Point(22, 52), 4326) WHERE id = $1',
+      [moved],
+    );
+    expect(await ranking('PL')).toEqual([
+      [1, 'Warsaw', 2],
+      [2, 'Gdansk', 1],
+    ]);
+    expect(await ranking('FR')).toEqual([]);
+  });
+
+  it('finds the city of a parking once per position', async () => {
+    const id = await addUserSpot(21);
+    await db.query(
+      `INSERT INTO parking_photos (spot_id, private_key, private_thumbnail_key, public_key, public_thumbnail_key, status)
+       VALUES ($1, 'a', 'b', 'a', 'b', 'approved')`,
+      [id],
+    );
+    const request = jest
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(async (url) => {
+        const russian = String(url).includes('lang=ru');
+        return Response.json({
+          results: [
+            {
+              result_type: 'city',
+              city: russian ? 'Варшава' : 'Warsaw',
+              country: russian ? 'Польша' : 'Poland',
+              country_code: 'pl',
+              place_id: 'warsaw',
+            },
+          ],
+        });
+      });
+    try {
+      const service = new LeaderboardService(db);
+      const geocode = () => (service as any).geocode('key');
+      expect(await geocode()).toBe(true);
+      expect(await geocode()).toBe(false);
+      expect(request).toHaveBeenCalledTimes(2);
+      await db.query(
+        'UPDATE parking_spots SET location = ST_SetSRID(ST_Point(21.1, 52), 4326) WHERE id = $1',
+        [id],
+      );
+      expect(await geocode()).toBe(true);
+      // The city is already known, so its Russian name is not requested again.
+      expect(request).toHaveBeenCalledTimes(3);
+      expect((await service.cities('PL')).cities).toMatchObject([
+        {
+          rank: 1,
+          count: 1,
+          name: { en: 'Warsaw', ru: 'Варшава' },
+          countryCode: 'PL',
+          countryName: { en: 'Poland', ru: 'Польша' },
+        },
+      ]);
+    } finally {
+      request.mockRestore();
+    }
   });
 
   it('refuses an empty answer and a mass removal', async () => {

@@ -59,7 +59,13 @@ The API uses Better Auth with the NestJS integration. The mobile app stores the 
 
 The moderator role is set on the server in the `role` field of the `"user"` table. On regular sign-up, Better Auth assigns the `member` role.
 
-[Geoapify Reverse Geocoding](https://www.geoapify.com/get-started-with-maps-api/) has been chosen for the post-MVP pilot. The free plan includes 3,000 credits per day and requires attribution. For cities, plan for your own stable ID and a mapping to the provider's identifier.
+## City leaderboard
+
+`GET /leaderboard/cities` returns the cities with the most published parking spots with photos, globally or for one country (`?country=PL`). The API recalculates the list on start and every hour and answers from memory.
+
+Cities are determined with [Geoapify Reverse Geocoding](https://www.geoapify.com/get-started-with-maps-api/). Create a key there and set it as `GEOAPIFY_API_KEY` in the root `.env`; production takes the variable of the same name. Only the coordinates of parking spots with photos are sent, once per position. Without the key, new parking spots don't get into the leaderboard.
+
+The free plan includes 3,000 credits per day and requires attribution to Geoapify and OpenStreetMap. One run makes up to 100 requests, so a day takes about 2,400. Don't use the production key locally: the limit is shared. Cities have their own IDs in the `cities` table, linked to the OSM object from Geoapify's answer.
 
 ## Submitting a parking spot
 

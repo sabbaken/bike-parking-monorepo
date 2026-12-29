@@ -3,12 +3,12 @@ import { myParkingQueryOptions } from '@bike-parking/queries';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback } from 'react';
-import { ActivityIndicator, Button, FlatList, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Button, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { EmptyState } from '../../features/empty-state';
-import { apiUrl } from '../../lib/api-url';
-import { usePalette } from '../../lib/appearance';
-import { authClient, sessionHeaders } from '../../lib/auth-client';
+import { EmptyState } from '../features/empty-state';
+import { apiUrl } from '../lib/api-url';
+import { usePalette } from '../lib/appearance';
+import { authClient, sessionHeaders } from '../lib/auth-client';
 
 export default function MySpotsScreen() {
   const { t } = useTranslation();
@@ -23,8 +23,7 @@ export default function MySpotsScreen() {
   }, [refetch, userId]));
 
   return (
-    <SafeAreaView style={styles.panel} edges={['top', 'left', 'right']}>
-      <Text accessibilityRole="header" style={[styles.title, { color: palette.text }]}>{t('tabs.mySpots')}</Text>
+    <SafeAreaView style={styles.panel} edges={['left', 'right']}>
       {!userId ? (
         session.isPending ? <ActivityIndicator /> : <Button title={t('common.signIn')} onPress={() => router.push('/sign-in')} />
       ) : parking.isPending ? <ActivityIndicator /> : (
@@ -34,11 +33,10 @@ export default function MySpotsScreen() {
           refreshing={parking.isRefetching}
           onRefresh={() => void parking.refetch()}
           contentInsetAdjustmentBehavior="never"
-          // On iOS the insets include the tab bar. On Android NativeTabs already pads the content.
-          contentContainerStyle={[styles.list, { paddingBottom: (Platform.OS === 'ios' ? insets.bottom : 0) + 20 }]}
+          contentContainerStyle={[styles.list, { paddingBottom: insets.bottom + 20 }]}
           ListHeaderComponent={parking.isError ? <Button title={t('mySpots.loadFailed')} onPress={() => void parking.refetch()} /> : undefined}
           ListEmptyComponent={parking.isError ? undefined : (
-            <EmptyState icon={require('../../../assets/map-pin-outline.svg')} title={t('mySpots.emptyTitle')} description={t('mySpots.empty')} />
+            <EmptyState icon={require('../../assets/map-pin-outline.svg')} title={t('mySpots.emptyTitle')} description={t('mySpots.empty')} />
           )}
           ListFooterComponent={parking.hasNextPage ? <Button title={t('common.showMore')} disabled={parking.isFetchingNextPage} onPress={() => void parking.fetchNextPage()} /> : undefined}
           renderItem={({ item }) => (
@@ -61,7 +59,6 @@ export default function MySpotsScreen() {
 
 const styles = StyleSheet.create({
   panel: { flex: 1, gap: 16, paddingTop: 16 },
-  title: { fontSize: 30, fontWeight: '700', marginHorizontal: 20 },
   list: { flexGrow: 1, paddingHorizontal: 20, gap: 12 },
   card: { padding: 16, borderRadius: 16, gap: 6 },
   spotTitle: { fontSize: 18, fontWeight: '700' },

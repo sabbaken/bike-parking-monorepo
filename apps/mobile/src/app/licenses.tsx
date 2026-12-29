@@ -15,6 +15,7 @@ export default function LicensesScreen() {
         <Text maxFontSizeMultiplier={2} style={[styles.text, { color: palette.text }]}>{t('licenses.osm')}</Text>
         <ListRow role="link" label="© OpenStreetMap" chevron onPress={() => void Linking.openURL('https://www.openstreetmap.org/copyright')} />
         <ListRow role="link" label="Open Database License (ODbL)" chevron onPress={() => void Linking.openURL('https://opendatacommons.org/licenses/odbl/1-0/')} />
+        <ListRow role="link" label="Powered by Geoapify" chevron onPress={() => void Linking.openURL('https://www.geoapify.com/')} />
       </ListGroup>
       <ListGroup title={t('licenses.libraries')}>
         {libraries.map(({ name, license, copyright }) => (
