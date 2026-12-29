@@ -244,7 +244,8 @@ export default function MapScreen() {
           <Text style={{ color: palette.text }}>{t('map.updateFailed')}</Text>
         </Pressable>
       )}
-      <View style={[styles.actions, { bottom: tabBarInset + addButtonBottom }]} pointerEvents="box-none">
+      {/* On iPhone Duo the tab bar stands on the right side. */}
+      <View style={[styles.actions, { bottom: tabBarInset + addButtonBottom, right: Math.max(20, insets.right + 8) }]} pointerEvents="box-none">
         <FloatingButton
           accessibilityLabel={t('location.mine')}
           accessibilityState={{ selected: following, busy: centering }}
@@ -269,7 +270,7 @@ export default function MapScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  actions: { position: 'absolute', left: 20, right: 20, gap: Platform.OS === 'ios' ? attributionGap : 20 },
+  actions: { position: 'absolute', left: 20, gap: Platform.OS === 'ios' ? attributionGap : 20 },
   locationPlace: { alignSelf: 'flex-end', marginRight: 6 },
   location: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   add: { minHeight: addButtonHeight, borderRadius: 25, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 52, paddingVertical: 10 },

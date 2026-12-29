@@ -38,7 +38,10 @@ function Navigator() {
         }} />
         <Stack.Screen name="parking/[id]" options={{
           presentation: 'formSheet',
-          headerShown: false,
+          ...nativeHeader,
+          // A sheet that fits its content leaves no room for an opaque header, so the screen adds the inset itself.
+          headerTransparent: true,
+          headerStyle: { backgroundColor: 'transparent' },
           sheetAllowedDetents: 'fitToContents',
           sheetGrabberVisible: true,
           // Android has square corners by default, iOS follows the system.

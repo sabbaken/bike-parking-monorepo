@@ -34,7 +34,8 @@ export function WelcomeLayout({ title, body, icon, onSkip, children }: LayoutPro
         {/* Takes free space until the sign reaches the middle of the screen, and gives it up first when content is tall. */}
         <View style={[styles.top, { maxHeight: (height - signSize) / 2 - insets.top }]}>
           {onSkip && (
-            <Pressable accessibilityRole="button" hitSlop={8} onPress={onSkip} style={styles.skip}>
+            // On a closed iPhone Duo the status bar takes the right side of the screen and its touches.
+            <Pressable accessibilityRole="button" hitSlop={8} onPress={onSkip} style={[styles.skip, { marginRight: insets.right }]}>
               <Text maxFontSizeMultiplier={maxFontScale} style={styles.skipLabel}>{t('auth.skip')}</Text>
             </Pressable>
           )}

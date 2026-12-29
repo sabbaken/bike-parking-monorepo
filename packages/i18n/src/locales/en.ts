@@ -27,10 +27,10 @@ export const en: Translation = {
   },
   onboarding: {
     mapTitle: 'A shared map of bike parking',
-    mapBody: 'Find a place to leave your bike. The map is built by its users, for everyone.',
+    mapBody: 'Find parking and add new spots.',
     continue: 'Continue',
     locationTitle: 'Your location',
-    locationBody: 'Location access shows you on the map and helps confirm that a parking spot you add is nearby. We only use it while the app is open.',
+    locationBody: 'To show you on the map.',
     notNow: 'Not now',
   },
   auth: {
