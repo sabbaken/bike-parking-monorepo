@@ -18,7 +18,7 @@ export default function LeaderboardScreen() {
   const palette = usePalette();
   const colorScheme = useColorScheme() === 'dark' ? 'dark' : 'light';
   const insets = useSafeAreaInsets();
-  const [local, setLocal] = useState(false);
+  const [local, setLocal] = useState(true);
   const [pulled, setPulled] = useState(false);
   const { data: country, isPending: countryPending, refetch: refetchCountry } = useCountry();
   const worldCities = useQuery(cityLeaderboardQueryOptions(apiUrl));
@@ -43,9 +43,9 @@ export default function LeaderboardScreen() {
       <Text maxFontSizeMultiplier={1.5} accessibilityRole="header" style={[styles.title, { color: palette.text }]}>{t('tabs.leaderboard')}</Text>
       <SegmentedControl
         appearance={colorScheme}
-        values={[t('leaderboard.global'), countryName ? localized(countryName) : t('leaderboard.myCountry')]}
-        selectedIndex={local ? 1 : 0}
-        onChange={({ nativeEvent }) => setLocal(nativeEvent.selectedSegmentIndex === 1)}
+        values={[countryName ? localized(countryName) : t('leaderboard.myCountry'), t('leaderboard.global')]}
+        selectedIndex={local ? 0 : 1}
+        onChange={({ nativeEvent }) => setLocal(nativeEvent.selectedSegmentIndex === 0)}
         style={styles.scope}
       />
       <ScrollView
