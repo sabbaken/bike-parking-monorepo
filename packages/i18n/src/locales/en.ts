@@ -126,7 +126,7 @@ export const en: Translation = {
     emptyTitle: 'No cities yet',
     empty: 'Cities appear here once they have parking spots with photos.',
     noCountryTitle: 'Country unknown',
-    noCountry: 'We couldn’t determine which country you’re in.',
+    noCountry: 'We couldn’t determine which country you’re in. Choose it in Settings.',
   },
   mySpots: {
     title: 'My spots',
@@ -264,6 +264,9 @@ export const en: Translation = {
       light: 'Light',
       dark: 'Dark',
     },
+    country: 'Country',
+    autoCountry: 'Automatic',
+    autoCountryDetected: 'Automatic ({{country}})',
     navigationApp: 'Directions app',
     askNavigationApp: 'Ask every time',
     clearCache: 'Clear photo cache',

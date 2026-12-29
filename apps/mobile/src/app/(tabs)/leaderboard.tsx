@@ -6,12 +6,14 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { ActivityIndicator, Platform, RefreshControl, ScrollView, StyleSheet, Text, useColorScheme, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useSelector } from 'react-redux';
 import { EmptyState } from '../../features/empty-state';
 import { ListGroup } from '../../features/parking/list-group';
 import { LoadError } from '../../features/parking/load-error';
 import { apiUrl } from '../../lib/api-url';
 import { usePalette } from '../../lib/appearance';
 import { useCountry } from '../../lib/country';
+import type { RootState } from '../../state/store';
 
 export default function LeaderboardScreen() {
   const { t, i18n } = useTranslation();
@@ -20,13 +22,15 @@ export default function LeaderboardScreen() {
   const insets = useSafeAreaInsets();
   const [local, setLocal] = useState(true);
   const [pulled, setPulled] = useState(false);
-  const { data: country, isPending: countryPending, refetch: refetchCountry } = useCountry();
+  const choice = useSelector((state: RootState) => state.settings.country);
+  const { data: detected, isPending: detecting, refetch: refetchCountry } = useCountry();
+  const country = choice === 'auto' ? detected : choice;
   const worldCities = useQuery(cityLeaderboardQueryOptions(apiUrl));
   // Loaded in advance, as it also names the country for the switch.
   const countryCities = useQuery({ ...cityLeaderboardQueryOptions(apiUrl, country ?? undefined), enabled: !!country });
 
   const cities = local ? countryCities : worldCities;
-  const noCountry = local && !countryPending && !country;
+  const noCountry = local && !country && !detecting;
   const localized = (name: LocalizedName) => name[i18n.language] ?? name.en;
   const countryName = [countryCities, worldCities]
     .flatMap(({ data }) => data?.cities ?? [])

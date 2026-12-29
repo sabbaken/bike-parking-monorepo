@@ -124,7 +124,7 @@ export const ru = {
     emptyTitle: 'Пока нет городов',
     empty: 'Города появятся здесь, когда в них будут парковки с фотографиями.',
     noCountryTitle: 'Страна не определена',
-    noCountry: 'Не удалось определить, в какой вы стране.',
+    noCountry: 'Не удалось определить, в какой вы стране. Выберите её в настройках.',
   },
   mySpots: {
     title: 'Мои места',
@@ -262,6 +262,9 @@ export const ru = {
       light: 'Светлая',
       dark: 'Тёмная',
     },
+    country: 'Страна',
+    autoCountry: 'Автоматически',
+    autoCountryDetected: 'Автоматически ({{country}})',
     navigationApp: 'Карты для маршрутов',
     askNavigationApp: 'Спрашивать',
     clearCache: 'Очистить кэш фотографий',

@@ -18,15 +18,19 @@ export type Theme = 'auto' | 'light' | 'dark';
 // 'ask' shows the choice every time.
 export type NavigationChoice = NavigationApp | 'ask';
 
+// The country of the city leaderboard: 'auto' or an ISO code.
+export type CountryChoice = string;
+
 interface Settings {
   theme: Theme;
   language: LanguageChoice;
   navigationApp: NavigationChoice;
+  country: CountryChoice;
   onboardingCompleted: boolean;
   lastRegion: MapRegion | null;
 }
 
-const initialState: Settings = { theme: 'auto', language: 'auto', navigationApp: 'ask', onboardingCompleted: false, lastRegion: null };
+const initialState: Settings = { theme: 'auto', language: 'auto', navigationApp: 'ask', country: 'auto', onboardingCompleted: false, lastRegion: null };
 const settings = createSlice({
   name: 'settings',
   initialState,
@@ -46,13 +50,16 @@ const settings = createSlice({
     setNavigationApp(state, action: PayloadAction<NavigationChoice>) {
       state.navigationApp = action.payload;
     },
+    setCountry(state, action: PayloadAction<CountryChoice>) {
+      state.country = action.payload;
+    },
     saveRegion(state, action: PayloadAction<MapRegion>) {
       state.lastRegion = action.payload;
     },
   },
 });
 
-export const { completeOnboarding, saveRegion, setLanguage, setNavigationApp, setTheme } = settings.actions;
+export const { completeOnboarding, saveRegion, setCountry, setLanguage, setNavigationApp, setTheme } = settings.actions;
 export const store = configureStore({ reducer: { settings: settings.reducer, parkingDraft: parkingDraftReducer, toast: toastReducer } });
 export type RootState = ReturnType<typeof store.getState>;
 export type AppDispatch = typeof store.dispatch;
