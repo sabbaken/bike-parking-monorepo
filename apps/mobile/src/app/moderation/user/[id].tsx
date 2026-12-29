@@ -9,7 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { isActiveAdmin } from '../../../features/moderation/access';
 import { AuthorCard } from '../../../features/moderation/author-card';
 import { QueueCard } from '../../../features/moderation/queue-card';
-import { LoadError } from '../../../features/parking/load-error';
+import { LoadErrorState } from '../../../features/parking/load-error';
 import { PillButton } from '../../../features/parking/pill-button';
 import { apiUrl } from '../../../lib/api-url';
 import { usePalette } from '../../../lib/appearance';
@@ -48,7 +48,7 @@ export default function AuthorProfileScreen() {
         </View>
       }
       ListEmptyComponent={spots.isPending ? <ActivityIndicator color={palette.secondary} />
-        : spots.isError ? <LoadError message={t('author.spotsLoadFailed')} onRetry={() => void spots.refetch()} />
+        : spots.isError ? <LoadErrorState message={t('author.spotsLoadFailed')} onRetry={() => void spots.refetch()} />
           : <Text maxFontSizeMultiplier={2} style={[styles.message, { color: palette.secondary }]}>{t('author.noSpots')}</Text>}
       ListFooterComponent={spots.hasNextPage ? (
         <PillButton

@@ -28,6 +28,7 @@ import { deleteDraftPhoto, parkingForm } from '../features/submissions/draft-fil
 import { ParkingPinMap } from '../features/submissions/parking-pin-map';
 import { ScreenHeader } from '../features/submissions/screen-header';
 import { submissionMessage } from '../features/submissions/submission-labels';
+import { UploadProgress, uploadState, type UploadState } from '../features/submissions/upload-progress';
 import { apiUrl } from '../lib/api-url';
 import { usePalette } from '../lib/appearance';
 import { authClient, sessionHeaders } from '../lib/auth-client';
@@ -63,6 +64,8 @@ export default function AddParkingScreen() {
   const [lastNotice, setNotice] = useState<Notice>();
   const [measuring, setMeasuring] = useState(false);
   const [sending, setSending] = useState(false);
+  // Only while the photos are being sent, not during the checks before that.
+  const [upload, setUpload] = useState<UploadState>();
   const [closing, setClosing] = useState(false);
   const [publishNow, setPublishNow] = useState(true);
   const measurementLock = useRef(false);
@@ -203,7 +206,17 @@ export default function AddParkingScreen() {
         if (needsManualPoint(store.getState().parkingDraft)) return;
       }
 
-      const created = await create.mutateAsync({ key, form: parkingForm({ coordinates, position, allowDuplicate, publish }, photos) });
+      const startedAt = Date.now();
+      setUpload({ percent: 0 });
+      const created = await create.mutateAsync({
+        key,
+        form: parkingForm({ coordinates, position, allowDuplicate, publish }, photos),
+        onProgress: (sent, total) => {
+          const next = uploadState(sent, total, Date.now() - startedAt);
+          // The events are frequent, the screen changes only with the numbers on it.
+          setUpload((shown) => shown?.percent === next.percent && shown.secondsLeft === next.secondsLeft ? shown : next);
+        },
+      });
       submitted.current = true;
       setClosing(true);
       photos.forEach(deleteDraftPhoto);
@@ -234,6 +247,7 @@ export default function AddParkingScreen() {
       if (submitted.current) return;
       submissionLock.current = false;
       setSending(false);
+      setUpload(undefined);
       // Whatever stopped the submission is explained under the map.
       scroll.current?.scrollTo({ y: 0 });
     }
@@ -286,6 +300,7 @@ export default function AddParkingScreen() {
           ) : measuring && <ActivityIndicator accessibilityLabel={t('submission.measuringLocation')} color={palette.secondary} style={styles.screen} />}
         </View>
       )}
+      {upload && <UploadProgress {...upload} />}
       <ScrollView
         ref={scroll}
         alwaysBounceVertical={false}

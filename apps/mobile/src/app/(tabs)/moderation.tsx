@@ -10,7 +10,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { EmptyState } from '../../features/empty-state';
 import { isActiveAdmin } from '../../features/moderation/access';
 import { QueueCard } from '../../features/moderation/queue-card';
-import { LoadError } from '../../features/parking/load-error';
+import { LoadError, LoadErrorState } from '../../features/parking/load-error';
 import { PillButton } from '../../features/parking/pill-button';
 import { apiUrl } from '../../lib/api-url';
 import { usePalette } from '../../lib/appearance';
@@ -55,7 +55,6 @@ export default function ModerationQueueScreen() {
   const items = queue.data?.pages.flatMap((page) => page.items) ?? [];
   const counted = (label: string, count = 0) => count > 0 ? `${label} (${count})` : label;
   const reload = () => void refetch();
-  const error = <LoadError message={t('moderation.queueLoadFailed')} onRetry={reload} />;
 
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
@@ -92,8 +91,10 @@ export default function ModerationQueueScreen() {
           contentInsetAdjustmentBehavior="never"
           // On iOS the insets include the tab bar. On Android NativeTabs already pads the content.
           contentContainerStyle={[styles.list, { paddingBottom: (Platform.OS === 'ios' ? insets.bottom : 0) + 16 }]}
-          ListHeaderComponent={queue.isError && items.length > 0 && !queue.isFetchNextPageError ? error : undefined}
-          ListEmptyComponent={queue.isError ? <View style={styles.center}>{error}</View> : (
+          ListHeaderComponent={queue.isError && items.length > 0 && !queue.isFetchNextPageError ? (
+            <LoadError message={t('moderation.queueLoadFailed')} onRetry={reload} />
+          ) : undefined}
+          ListEmptyComponent={queue.isError ? <LoadErrorState message={t('moderation.queueLoadFailed')} onRetry={reload} /> : (
             <EmptyState icon={require('../../../assets/check.svg')} title={t('moderation.queueEmptyTitle')} description={t('moderation.queueEmpty')} />
           )}
           ListFooterComponent={queue.isFetchNextPageError ? (

@@ -6,7 +6,7 @@ import {
   type Coordinates,
 } from '@bike-parking/contracts';
 import { infiniteQueryOptions, mutationOptions, queryOptions } from '@tanstack/react-query';
-import { fetchApi } from './api';
+import { fetchApi, uploadApi, type UploadProgress } from './api';
 
 const ownPageSize = 50;
 type SessionHeaders = () => Promise<HeadersInit | undefined>;
@@ -59,10 +59,10 @@ export function nearbyParkingQueryOptions(
 
 export function createParkingMutationOptions(baseUrl: string, sessionHeaders: SessionHeaders) {
   return mutationOptions({
-    mutationFn: async ({ key, form }: { key: string; form: FormData }) => {
+    mutationFn: async ({ key, form, onProgress }: { key: string; form: FormData; onProgress?: UploadProgress }) => {
       const headers = new Headers(await sessionHeaders());
       headers.set('Idempotency-Key', key);
-      return fetchApi(baseUrl, '/parking', ownParkingSchema, { method: 'POST', headers, body: form });
+      return uploadApi(baseUrl, '/parking', ownParkingSchema, { headers, form, onProgress });
     },
   });
 }

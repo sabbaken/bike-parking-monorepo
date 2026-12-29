@@ -156,6 +156,10 @@ export const en: Translation = {
   },
   submission: {
     title: 'New parking spot',
+    uploading: 'Uploading photos · {{percent}}%',
+    processing: 'Photos uploaded, saving…',
+    secondsLeft: 'About {{seconds}} s left',
+    minutesLeft: 'About {{minutes}} min left',
     allowLocation: 'Allow location access to place the marker near you.',
     measureFailed: 'Couldn’t measure your location. Please try again.',
     lowAccuracy: 'GPS accuracy is low. Move the map to place the marker on the parking spot yourself.',

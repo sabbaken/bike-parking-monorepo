@@ -15,7 +15,7 @@ import { authorColor, photoColor, regionOf, reviewPoints } from '../../features/
 import { ReviewImage, useImageHeaders } from '../../features/moderation/review-image';
 import { NativeParkingMap } from '../../features/map/native-map';
 import { ListGroup } from '../../features/parking/list-group';
-import { LoadError } from '../../features/parking/load-error';
+import { LoadError, LoadErrorState } from '../../features/parking/load-error';
 import { PillButton } from '../../features/parking/pill-button';
 import { StatusBadge } from '../../features/parking/status-badge';
 import { reportReason } from '../../features/reports/labels';
@@ -98,8 +98,8 @@ export default function ModerationReviewScreen() {
       </View>
     );
   }
-  const error = <LoadError message={t('moderation.loadFailed')} onRetry={() => void detail.refetch()} />;
-  if (!detail.data) return <View style={styles.center}>{error}</View>;
+  const reload = () => void detail.refetch();
+  if (!detail.data) return <LoadErrorState message={t('moderation.loadFailed')} onRetry={reload} />;
   const { spot, photos, nearby, history, reports } = detail.data;
   const spotActions: SpotDecision['action'][] = spot.status === 'pending'
     ? ['publish', 'reject']
@@ -143,7 +143,7 @@ export default function ModerationReviewScreen() {
           )}
         </View>
         {/* The loaded data stays when a refresh fails. */}
-        {detail.isError && error}
+        {detail.isError && <LoadError message={t('moderation.loadFailed')} onRetry={reload} />}
         {(notable || spot.status !== 'pending') && (
           <View style={styles.summary}>
             {spot.status !== 'pending' && <StatusBadge status={spot.status} label={t(`status.spot.${spot.status}`)} />}

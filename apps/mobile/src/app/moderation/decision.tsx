@@ -9,7 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { MapPin, NativeMapRef } from '../../features/map/native-map';
 import { isActiveAdmin } from '../../features/moderation/access';
 import { meters, oldPlaceColor } from '../../features/moderation/review-points';
-import { LoadError } from '../../features/parking/load-error';
+import { LoadErrorState } from '../../features/parking/load-error';
 import { ParkingPinMap, pinZoom } from '../../features/submissions/parking-pin-map';
 import { ScreenHeader } from '../../features/submissions/screen-header';
 import { apiUrl } from '../../lib/api-url';
@@ -40,7 +40,7 @@ export default function ModerationDecisionScreen() {
       <ScreenHeader title={t('moderation.actions.editCoordinates')} cancel={{ label: t('common.cancel'), onPress: () => router.back() }} />
       <View style={styles.center}>
         {sessionPending || (admin && review.isPending) ? <ActivityIndicator color={palette.secondary} />
-          : admin ? <LoadError message={t('moderation.loadFailed')} onRetry={() => void review.refetch()} />
+          : admin ? <LoadErrorState message={t('moderation.loadFailed')} onRetry={() => void review.refetch()} />
             : <Text maxFontSizeMultiplier={2} style={[styles.text, { color: palette.secondary }]}>{t('moderation.adminOnly')}</Text>}
       </View>
     </View>

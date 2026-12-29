@@ -9,7 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSelector } from 'react-redux';
 import { EmptyState } from '../../features/empty-state';
 import { ListGroup } from '../../features/parking/list-group';
-import { LoadError } from '../../features/parking/load-error';
+import { LoadErrorState } from '../../features/parking/load-error';
 import { apiUrl } from '../../lib/api-url';
 import { usePalette } from '../../lib/appearance';
 import { useCountry } from '../../lib/country';
@@ -75,7 +75,7 @@ export default function LeaderboardScreen() {
         ) : cities.data ? (
           <EmptyState icon={require('../../../assets/map-pin-outline.svg')} title={t('leaderboard.emptyTitle')} description={t('leaderboard.empty')} />
         ) : cities.isError ? (
-          <LoadError message={t('leaderboard.loadFailed')} onRetry={() => void cities.refetch()} />
+          <LoadErrorState message={t('leaderboard.loadFailed')} onRetry={() => void cities.refetch()} />
         ) : <ActivityIndicator color={palette.secondary} />}
       </ScrollView>
     </View>
