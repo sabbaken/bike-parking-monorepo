@@ -10,6 +10,7 @@ import { apiUrl } from '../../lib/api-url';
 import { usePalette } from '../../lib/appearance';
 import { authClient, sessionHeaders } from '../../lib/auth-client';
 import { Avatar } from '../avatar';
+import { useDestructiveAlert } from '../destructive-alert';
 import { ListGroup, ListRow } from '../parking/list-group';
 import { LoadError } from '../parking/load-error';
 import { isActiveAdmin } from './access';
@@ -61,6 +62,7 @@ export function AuthorCard({ id }: { id: string }) {
   const palette = usePalette();
   const queryClient = useQueryClient();
   const profile = useProfile(id);
+  const blockAlert = useDestructiveAlert();
   const status = useMutation({
     ...userStatusMutationOptions(apiUrl, sessionHeaders),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: moderationKeys.all }),
@@ -75,37 +77,43 @@ export function AuthorCard({ id }: { id: string }) {
   const blocked = author.status === 'blocked';
 
   function confirmBlock() {
-    Alert.alert(t('author.blockTitle'), t('author.blockBody'), [
-      { text: t('common.cancel'), style: 'cancel' },
-      { text: t('author.block'), style: 'destructive', onPress: () => status.mutate({ id, status: 'blocked' }) },
-    ]);
+    blockAlert.show({
+      title: t('author.blockTitle'),
+      body: t('author.blockBody'),
+      cancel: t('common.cancel'),
+      confirm: t('author.block'),
+      onConfirm: () => status.mutate({ id, status: 'blocked' }),
+    });
   }
 
   return (
-    <ListGroup>
-      <View style={styles.person}>
-        <Avatar uri={author.image} name={author.name} />
-        <View style={styles.grow}>
-          <Text maxFontSizeMultiplier={2} style={[styles.name, { color: palette.text }]}>{author.name}</Text>
-          <Text maxFontSizeMultiplier={2} style={[styles.detail, { color: palette.secondary }]}>{author.nickname}</Text>
-          <Text maxFontSizeMultiplier={2} style={[styles.detail, { color: palette.secondary }]}>{accountAge(author.createdAt)}</Text>
-          {blocked && <Text maxFontSizeMultiplier={2} style={[styles.detail, styles.strong, { color: palette.danger }]}>{t('author.blocked')}</Text>}
+    <>
+      <ListGroup>
+        <View style={styles.person}>
+          <Avatar uri={author.image} name={author.name} />
+          <View style={styles.grow}>
+            <Text maxFontSizeMultiplier={2} style={[styles.name, { color: palette.text }]}>{author.name}</Text>
+            <Text maxFontSizeMultiplier={2} style={[styles.detail, { color: palette.secondary }]}>{author.nickname}</Text>
+            <Text maxFontSizeMultiplier={2} style={[styles.detail, { color: palette.secondary }]}>{accountAge(author.createdAt)}</Text>
+            {blocked && <Text maxFontSizeMultiplier={2} style={[styles.detail, styles.strong, { color: palette.danger }]}>{t('author.blocked')}</Text>}
+          </View>
         </View>
-      </View>
-      <View style={styles.stats}>
-        <Stat title={t('moderation.spots')} value={author.spots} />
-        <Stat title={t('photos.title')} value={author.photos} />
-      </View>
-      {/* The server refuses to block administrators, which includes the moderator's own account. */}
-      <ListRow
-        label={blocked ? t('author.unblock') : t('author.block')}
-        icon={blocked ? require('../../../assets/check.svg') : require('../../../assets/block.svg')}
-        danger={!blocked}
-        disabled={author.role === 'admin' || status.isPending}
-        busy={status.isPending}
-        onPress={() => blocked ? status.mutate({ id, status: 'active' }) : confirmBlock()}
-      />
-    </ListGroup>
+        <View style={styles.stats}>
+          <Stat title={t('moderation.spots')} value={author.spots} />
+          <Stat title={t('photos.title')} value={author.photos} />
+        </View>
+        {/* The server refuses to block administrators, which includes the moderator's own account. */}
+        <ListRow
+          label={blocked ? t('author.unblock') : t('author.block')}
+          icon={blocked ? require('../../../assets/check.svg') : require('../../../assets/block.svg')}
+          danger={!blocked}
+          disabled={author.role === 'admin' || status.isPending}
+          busy={status.isPending}
+          onPress={() => blocked ? status.mutate({ id, status: 'active' }) : confirmBlock()}
+        />
+      </ListGroup>
+      {blockAlert.dialog}
+    </>
   );
 }
 

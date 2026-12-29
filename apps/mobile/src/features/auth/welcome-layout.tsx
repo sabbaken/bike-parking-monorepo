@@ -1,5 +1,5 @@
 import { useTranslation } from '@bike-parking/i18n';
-import { Image } from 'expo-image';
+import { Image, type ImageSource } from 'expo-image';
 import { StatusBar } from 'expo-status-bar';
 import type { ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
@@ -55,6 +55,15 @@ export function WelcomeLayout({ title, body, icon, onSkip, children }: LayoutPro
   );
 }
 
+/** The sign of a screen that explains a permission before the system asks for it. */
+export function PermissionSign({ icon }: { icon: ImageSource }) {
+  return (
+    <View style={styles.permissionSign}>
+      <Image source={icon} tintColor="#fff" style={styles.permissionIcon} />
+    </View>
+  );
+}
+
 interface ButtonProps {
   label: string;
   onPress: () => void;
@@ -86,6 +95,8 @@ const styles = StyleSheet.create({
   skipLabel: { color: '#fff', fontSize: 16, fontWeight: '600', letterSpacing: 0.3 },
   sign: { width: signSize, height: signSize, alignSelf: 'center' },
   signImage: { width: signSize, height: signSize },
+  permissionSign: { flex: 1, borderRadius: 8, backgroundColor: '#2f5fa5', alignItems: 'center', justifyContent: 'center' },
+  permissionIcon: { width: 52, height: 52 },
   bottom: { flexGrow: 1, justifyContent: 'space-between', gap: 32, paddingTop: 32, width: '100%', maxWidth: 420, alignSelf: 'center' },
   message: { gap: 12 },
   title: { color: '#fff', fontSize: 17, fontWeight: '600', letterSpacing: 0.4, textAlign: 'center' },

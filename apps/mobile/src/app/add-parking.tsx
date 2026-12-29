@@ -19,9 +19,10 @@ import { Image } from 'expo-image';
 import * as Location from 'expo-location';
 import { router, usePreventRemove } from 'expo-router';
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, AppState, Pressable, ScrollView, StyleSheet, Switch, Text, View, type ScrollViewInstance } from 'react-native';
+import { ActivityIndicator, AppState, Pressable, ScrollView, StyleSheet, Switch, Text, View, type ScrollViewInstance } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useDispatch, useSelector } from 'react-redux';
+import { useDestructiveAlert } from '../features/destructive-alert';
 import { isActiveAdmin } from '../features/moderation/access';
 import { PillButton } from '../features/parking/pill-button';
 import { RoundButton } from '../features/round-button';
@@ -149,16 +150,20 @@ export default function AddParkingScreen() {
     return () => subscription.remove();
   }, [measure, userId]);
 
+  const discardAlert = useDestructiveAlert();
   const disablePrevention = usePreventRemove(!closing && (sending || !!draft?.dirty), ({ repeat }) => {
     if (sending) return;
-    Alert.alert(t('submission.discardTitle'), t('submission.discardBody'), [
-      { text: t('submission.keepEditing'), style: 'cancel' },
-      { text: t('submission.discard'), style: 'destructive', onPress: () => {
+    discardAlert.show({
+      title: t('submission.discardTitle'),
+      body: t('submission.discardBody'),
+      cancel: t('submission.keepEditing'),
+      confirm: t('submission.discard'),
+      onConfirm: () => {
         draft?.photos.forEach(deleteDraftPhoto);
         dispatch(discardDraft());
         repeat();
-      } },
-    ]);
+      },
+    });
   });
 
   function leave() {
@@ -390,6 +395,7 @@ export default function AddParkingScreen() {
           </>
         )}
       </ScrollView>
+      {discardAlert.dialog}
     </View>
   );
 }

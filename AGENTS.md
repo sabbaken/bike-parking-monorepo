@@ -20,4 +20,5 @@ We are building an MVP. The priority is to implement a feature quickly and hand 
 - Screens and modals with header actions: on iOS, use the system header with round buttons via `ScreenHeader` (`apps/mobile/src/features/submissions/screen-header.tsx`) and `...nativeHeader` in `src/app/_layout.tsx`. The cross closes the screen, the accent button with an icon confirms.
 - Make a modal an expo-router route rather than using `Modal` from React Native, which has no system header.
 - For standalone floating buttons on iOS, use `GlassView` from `expo-glass-effect` with a fallback background for versions without Liquid Glass.
+- Confirm destructive actions with `useDestructiveAlert()` (`apps/mobile/src/features/destructive-alert.tsx`), not `Alert.alert`: on Android it shows a Material 3 dialog with a red button. Render its `dialog` on the screen.
 - Every screen must work in both light and dark themes. Take colors from `usePalette()`.

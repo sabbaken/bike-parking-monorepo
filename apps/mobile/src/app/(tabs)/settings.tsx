@@ -8,6 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useDispatch, useSelector } from 'react-redux';
 import { legalLinks } from '../../features/auth/legal-links';
 import { Avatar } from '../../features/avatar';
+import { useDestructiveAlert } from '../../features/destructive-alert';
 import { ListGroup, ListRow } from '../../features/parking/list-group';
 import { LoadError } from '../../features/parking/load-error';
 import { MenuRow } from '../../features/parking/menu-row';
@@ -35,6 +36,7 @@ export default function SettingsScreen() {
   const dispatch = useDispatch<AppDispatch>();
   const { theme, language, navigationApp, country } = useSelector((state: RootState) => state.settings);
   const [pending, setPending] = useState<'logout' | 'remove' | 'cache'>();
+  const removalAlert = useDestructiveAlert();
   const [cacheSize, setCacheSize] = useState<number>();
   const themeOptions = themes.map((value) => ({ value, label: t(`settings.themes.${value}`) }));
   const languageOptions: { value: LanguageChoice; label: string }[] = [
@@ -106,10 +108,13 @@ export default function SettingsScreen() {
   }
 
   function confirmRemoval() {
-    Alert.alert(t('settings.deleteTitle'), t('settings.deleteBody'), [
-      { text: t('common.cancel'), style: 'cancel' },
-      { text: t('settings.delete'), style: 'destructive', onPress: () => void remove() },
-    ]);
+    removalAlert.show({
+      title: t('settings.deleteTitle'),
+      body: t('settings.deleteBody'),
+      cancel: t('common.cancel'),
+      confirm: t('settings.delete'),
+      onConfirm: () => void remove(),
+    });
   }
 
   const user = session.data?.user;
@@ -168,6 +173,7 @@ export default function SettingsScreen() {
           </ListGroup>
         )}
       </ScrollView>
+      {removalAlert.dialog}
     </View>
   );
 }

@@ -13,7 +13,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Alert, AppState, Linking, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useDispatch, useSelector } from 'react-redux';
-import { maxFontScale, WelcomeButton, welcomeBackground } from '../features/auth/welcome-layout';
+import { maxFontScale, PermissionSign, WelcomeButton, welcomeBackground, WelcomeLayout } from '../features/auth/welcome-layout';
 import { EmptyState } from '../features/empty-state';
 import { isActiveAdmin } from '../features/moderation/access';
 import { formatDistance } from '../features/moderation/review-points';
@@ -249,21 +249,32 @@ export default function ParkingCameraScreen() {
     );
   }
 
-  if (!available || !permission?.granted) {
+  if (!available) {
     return (
-      <View style={[styles.screen, styles.permission, { paddingTop: insets.top, paddingBottom: insets.bottom + 28 }]}>
+      <View style={[styles.screen, styles.unavailable, { paddingTop: insets.top, paddingBottom: insets.bottom + 28 }]}>
         <StatusBar style="light" />
-        <Text maxFontSizeMultiplier={maxFontScale} style={styles.message}>
-          {available ? t('camera.accessNeeded') : t('camera.noDraft')}
-        </Text>
-        {available && !!permission && (
-          <WelcomeButton label={permission.canAskAgain ? t('common.allowAccess') : t('camera.openSettings')} onPress={() => {
-            const action = permission.canAskAgain ? requestPermission : Linking.openSettings;
-            void action().catch(() => Alert.alert(t('camera.settingsFailed')));
-          }} />
-        )}
+        <Text maxFontSizeMultiplier={maxFontScale} style={styles.message}>{t('camera.noDraft')}</Text>
         <BarButton label={t('common.cancel')} onPress={() => router.back()} />
       </View>
+    );
+  }
+
+  // The permission is read in a moment. Until then the explanation would flash even if the access is already granted.
+  if (!permission) return <View style={styles.screen}><StatusBar style="light" /></View>;
+
+  if (!permission.granted) {
+    return (
+      <WelcomeLayout
+        title={t('camera.accessTitle')}
+        body={t('camera.accessBody')}
+        icon={<PermissionSign icon={require('../../assets/camera.svg')} />}
+      >
+        <WelcomeButton label={permission.canAskAgain ? t('common.allowAccess') : t('camera.openSettings')} onPress={() => {
+          const action = permission.canAskAgain ? requestPermission : Linking.openSettings;
+          void action().catch(() => Alert.alert(t('camera.settingsFailed')));
+        }} />
+        <BarButton label={t('common.cancel')} onPress={() => router.back()} />
+      </WelcomeLayout>
     );
   }
 
@@ -324,7 +335,7 @@ function BarButton({ label, wraps = false, onPress }: { label: string; wraps?: b
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: welcomeBackground },
-  permission: { justifyContent: 'center', paddingHorizontal: 32, gap: 20 },
+  unavailable: { justifyContent: 'center', paddingHorizontal: 32, gap: 20 },
   locationContent: { flexGrow: 1 },
   locationControls: { width: '100%', maxWidth: 484, alignSelf: 'center', gap: 12, paddingHorizontal: 32, paddingTop: 16 },
   // As tall as the button that replaces it, so that the layout doesn't jump.

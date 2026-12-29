@@ -1,11 +1,10 @@
 import { useTranslation } from '@bike-parking/i18n';
-import { Image } from 'expo-image';
 import * as Location from 'expo-location';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text } from 'react-native';
 import { useDispatch } from 'react-redux';
 import { SignInView } from '../features/auth/sign-in-view';
-import { maxFontScale, WelcomeButton, WelcomeLayout } from '../features/auth/welcome-layout';
+import { maxFontScale, PermissionSign, WelcomeButton, WelcomeLayout } from '../features/auth/welcome-layout';
 import { requestLocation, showLocationUnavailable } from '../lib/location';
 import { completeOnboarding } from '../state/store';
 
@@ -50,11 +49,7 @@ export default function Onboarding() {
         key="location"
         title={t('onboarding.locationTitle')}
         body={t('onboarding.locationBody')}
-        icon={(
-          <View style={styles.locationSign}>
-            <Image source={require('../../assets/location-arrow.svg')} style={styles.locationArrow} />
-          </View>
-        )}
+        icon={<PermissionSign icon={require('../../assets/location-arrow.svg')} />}
       >
         <WelcomeButton label={t('common.allowAccess')} disabled={pending} onPress={() => void askForLocation().catch(() => {})} />
         <Pressable accessibilityRole="button" disabled={pending} onPress={() => setStep(2)} style={styles.secondary}>
@@ -68,8 +63,6 @@ export default function Onboarding() {
 }
 
 const styles = StyleSheet.create({
-  locationSign: { flex: 1, borderRadius: 8, backgroundColor: '#2f5fa5', alignItems: 'center', justifyContent: 'center' },
-  locationArrow: { width: 52, height: 52 },
   secondary: { minHeight: 44, alignItems: 'center', justifyContent: 'center', padding: 8 },
   secondaryLabel: { color: '#fff', fontSize: 16, fontWeight: '600', letterSpacing: 0.3 },
 });

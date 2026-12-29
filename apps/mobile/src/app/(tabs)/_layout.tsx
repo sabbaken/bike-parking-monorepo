@@ -16,7 +16,7 @@ export default function TabsLayout() {
   });
   const total = waiting ? waiting.spot + waiting.photo + waiting.report : 0;
   return (
-    <NativeTabs>
+    <NativeTabs labelVisibilityMode="labeled">
       <NativeTabs.Trigger name="index">
         <NativeTabs.Trigger.Icon sf="map" md="map" />
         <NativeTabs.Trigger.Label>{t('tabs.map')}</NativeTabs.Trigger.Label>
