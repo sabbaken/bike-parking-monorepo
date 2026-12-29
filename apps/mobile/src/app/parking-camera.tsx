@@ -10,10 +10,11 @@ import * as Location from 'expo-location';
 import { router, useIsFocused, useLocalSearchParams, usePreventRemove } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, AppState, Linking, Platform, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, AppState, Linking, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useDispatch, useSelector } from 'react-redux';
 import { maxFontScale, WelcomeButton, welcomeBackground } from '../features/auth/welcome-layout';
+import { EmptyState } from '../features/empty-state';
 import { isActiveAdmin } from '../features/moderation/access';
 import { formatDistance } from '../features/moderation/review-points';
 import { deleteDraftPhoto, photoForm } from '../features/submissions/draft-files';
@@ -221,23 +222,29 @@ export default function ParkingCameraScreen() {
 
   if (spot && location?.status !== 'ok') {
     const problem = location?.status;
+    const state = problem ?? 'checking';
     return (
-      <View style={[styles.screen, styles.permission, { paddingTop: insets.top, paddingBottom: insets.bottom + 28 }]}>
+      <View style={[styles.screen, { paddingTop: insets.top, paddingBottom: insets.bottom + 28 }]}>
         <StatusBar style="light" />
-        {!location && <ActivityIndicator color="#fff" />}
-        <Text maxFontSizeMultiplier={maxFontScale} style={styles.message}>
-          {!location ? t('camera.location.checking')
-            : location.status === 'far'
-              ? t('camera.location.far', { distance: formatDistance(location.distance), limit: submissionLimits.photoRadiusMeters })
-              : t(`camera.location.${location.status}`)}
-        </Text>
-        {problem && (
-          <WelcomeButton
-            label={problem === 'off' ? t('camera.location.turnOn') : problem === 'denied' ? t('common.allowAccess') : t('common.retry')}
-            onPress={() => void fixLocation(spot)}
+        <ScrollView alwaysBounceVertical={false} contentInsetAdjustmentBehavior="never" contentContainerStyle={styles.locationContent}>
+          <EmptyState
+            dark
+            icon={state === 'far' ? require('../../assets/map-pin-outline.svg') : require('../../assets/location-arrow.svg')}
+            title={t(`camera.location.${state}.title`)}
+            description={location?.status === 'far'
+              ? t('camera.location.far.body', { distance: formatDistance(location.distance), limit: submissionLimits.photoRadiusMeters })
+              : t(`camera.location.${location?.status ?? 'checking'}.body`)}
           />
-        )}
-        <BarButton label={t('common.cancel')} onPress={() => router.back()} />
+        </ScrollView>
+        <View style={styles.locationControls}>
+          {problem ? (
+            <WelcomeButton
+              label={problem === 'off' ? t('camera.location.turnOn') : problem === 'denied' ? t('common.allowAccess') : t('common.retry')}
+              onPress={() => void fixLocation(spot)}
+            />
+          ) : <ActivityIndicator color="#fff" style={styles.locationProgress} />}
+          <BarButton label={t('common.cancel')} onPress={() => router.back()} />
+        </View>
       </View>
     );
   }
@@ -318,6 +325,10 @@ function BarButton({ label, wraps = false, onPress }: { label: string; wraps?: b
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: welcomeBackground },
   permission: { justifyContent: 'center', paddingHorizontal: 32, gap: 20 },
+  locationContent: { flexGrow: 1 },
+  locationControls: { width: '100%', maxWidth: 484, alignSelf: 'center', gap: 12, paddingHorizontal: 32, paddingTop: 16 },
+  // As tall as the button that replaces it, so that the layout doesn't jump.
+  locationProgress: { height: 50 },
   message: { color: '#fff', fontSize: 17, lineHeight: 24, textAlign: 'center' },
   preview: { flex: 1 },
   bar: { minHeight: 120, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 16, paddingHorizontal: 32 },

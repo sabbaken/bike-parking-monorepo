@@ -1,15 +1,18 @@
 import { Image, type ImageSource } from 'expo-image';
 import { StyleSheet, Text, View } from 'react-native';
-import { usePalette } from '../lib/appearance';
+import { darkPalette, usePalette } from '../lib/appearance';
 
 interface EmptyStateProps {
   icon: ImageSource;
   title: string;
   description: string;
+  // For the screens that are dark in both themes, such as the camera.
+  dark?: boolean;
 }
 
-export function EmptyState({ icon, title, description }: EmptyStateProps) {
-  const palette = usePalette();
+export function EmptyState({ icon, title, description, dark = false }: EmptyStateProps) {
+  const themePalette = usePalette();
+  const palette = dark ? darkPalette : themePalette;
   return (
     <View style={styles.container}>
       <View style={[styles.media, { backgroundColor: palette.surface }]}>

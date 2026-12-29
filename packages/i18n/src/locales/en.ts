@@ -211,11 +211,26 @@ export const en: Translation = {
     tooLargeBody: 'The photo must be 12 MiB or smaller.',
     captureFailed: 'Couldn’t take the photo',
     location: {
-      checking: 'Checking that you’re near the parking spot…',
-      off: 'Location is turned off on this device. You can’t add a photo without it, because we check that you’re near the parking spot.',
-      denied: 'The app has no access to your location. You can’t add a photo without it, because we check that you’re near the parking spot.',
-      failed: 'Couldn’t check whether you’re near the parking spot. You can’t add a photo without that.',
-      far: 'You’re too far from the parking spot: {{distance}}. Photos can be added within {{limit}} m of it.',
+      checking: {
+        title: 'Finding your location',
+        body: 'We’re checking that you’re near the parking spot. This usually takes a few seconds.',
+      },
+      off: {
+        title: 'Location is turned off',
+        body: 'Turn it on for this device to add a photo. We check that you’re near the parking spot.',
+      },
+      denied: {
+        title: 'No access to your location',
+        body: 'Allow access to add a photo. We check that you’re near the parking spot.',
+      },
+      failed: {
+        title: 'Couldn’t check your location',
+        body: 'To add a photo, we need to make sure you’re near the parking spot. Please try again.',
+      },
+      far: {
+        title: 'You’re too far away',
+        body: 'Distance to the parking spot: {{distance}}. Photos can be added within {{limit}} m of it.',
+      },
       turnOn: 'Turn on location',
     },
     sentTitle: 'Photo submitted',
