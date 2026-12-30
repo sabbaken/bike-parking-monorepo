@@ -47,7 +47,7 @@ interface NativeMapProps {
 const noMarkers: MapMarker[] = [];
 const noPins: MapPin[] = [];
 const defaultColor = '#0758e6';
-const noPhotosColor = '#7c8796';
+const noPhotosColor = '#4f6b95';
 
 function markerColor(marker: MapMarker) {
   return marker.hasPhotos === false ? noPhotosColor : defaultColor;
@@ -59,7 +59,7 @@ function markerLabel(marker: MapMarker) {
 
 // Circle diameters in points. An icon on iOS can't be larger than 50.
 const smallDiameter = 28;
-const normalDiameter = Platform.OS === 'ios' ? 44 : smallDiameter;
+const normalDiameter = 44;
 const minClusterDiameter = 28;
 const maxClusterDiameter = 50;
 
@@ -130,7 +130,7 @@ export function NativeParkingMap({
   // What the map draws. It changes only when every new icon is loaded: a marker whose icon has changed
   // would otherwise be removed for a moment and animated again.
   const [drawn, setDrawn] = useState<{ markers: { marker: MapMarker; icon: string }[]; pins: MapPin[] }>({ markers: [], pins: [] });
-  const crowded = useMemo(() => viewport && Platform.OS === 'ios' ? crowdedMarkers(markers, viewport) : undefined, [markers, viewport]);
+  const crowded = useMemo(() => viewport ? crowdedMarkers(markers, viewport) : undefined, [markers, viewport]);
   // Next to groups a single parking is small, otherwise it would look bigger than a group of two.
   const grouped = useMemo(() => markers.some((marker) => marker.kind === 'cluster'), [markers]);
   const markerById = useMemo(() => new Map(markers.map((marker) => [marker.id, marker])), [markers]);
