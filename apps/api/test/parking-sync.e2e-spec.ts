@@ -284,40 +284,38 @@ function parking(
     );
     const request = jest
       .spyOn(globalThis, 'fetch')
-      .mockImplementation(async (url) => {
-        const russian = String(url).includes('lang=ru');
-        return Response.json({
+      .mockImplementation(async () =>
+        Response.json({
           results: [
             {
               result_type: 'city',
-              city: russian ? 'Варшава' : 'Warsaw',
-              country: russian ? 'Польша' : 'Poland',
+              city: 'Warsaw',
+              country: 'Poland',
               country_code: 'pl',
               place_id: 'warsaw',
             },
           ],
-        });
-      });
+        }),
+      );
     try {
       const service = new LeaderboardService(db);
       const geocode = () => (service as any).geocode('key');
       expect(await geocode()).toBe(true);
       expect(await geocode()).toBe(false);
-      expect(request).toHaveBeenCalledTimes(2);
+      expect(request).toHaveBeenCalledTimes(1);
       await db.query(
         'UPDATE parking_spots SET location = ST_SetSRID(ST_Point(21.1, 52), 4326) WHERE id = $1',
         [id],
       );
       expect(await geocode()).toBe(true);
-      // The city is already known, so its Russian name is not requested again.
-      expect(request).toHaveBeenCalledTimes(3);
+      expect(request).toHaveBeenCalledTimes(2);
       expect((await service.cities('PL')).cities).toMatchObject([
         {
           rank: 1,
           count: 1,
-          name: { en: 'Warsaw', ru: 'Варшава' },
+          name: { en: 'Warsaw' },
           countryCode: 'PL',
-          countryName: { en: 'Poland', ru: 'Польша' },
+          countryName: { en: 'Poland' },
         },
       ]);
     } finally {

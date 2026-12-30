@@ -166,18 +166,12 @@ export class LeaderboardService implements OnModuleInit, OnModuleDestroy {
        ORDER BY s.number LIMIT $1`,
       [requestsPerRun],
     );
-    let requests = 0;
     let changed = false;
-    const find = async (spot: SpotRow, language: 'en' | 'ru') => {
-      requests += 1;
-      await delay(requestInterval);
-      return findCity(spot, language, apiKey);
-    };
     for (const spot of spots) {
-      // A new city takes two requests.
-      if (this.stopped || requests + 2 > requestsPerRun) break;
+      if (this.stopped) break;
       try {
-        const city = await find(spot, 'en');
+        await delay(requestInterval);
+        const city = await findCity(spot, apiKey);
         let cityId: string | null = null;
         if (city) {
           const [known]: { id: string }[] = await this.db.query(
@@ -186,7 +180,6 @@ export class LeaderboardService implements OnModuleInit, OnModuleDestroy {
           );
           cityId = known?.id ?? null;
           if (!cityId) {
-            const russian = await find(spot, 'ru');
             const [created]: { id: string }[] = await this.db.query(
               `INSERT INTO cities (provider, provider_id, country_code, names, country_names)
                VALUES ('geoapify', $1, $2, $3, $4)
@@ -195,11 +188,8 @@ export class LeaderboardService implements OnModuleInit, OnModuleDestroy {
               [
                 city.providerId,
                 city.countryCode,
-                { en: city.name, ...(russian && { ru: russian.name }) },
-                {
-                  en: city.countryName,
-                  ...(russian && { ru: russian.countryName }),
-                },
+                { en: city.name },
+                { en: city.countryName },
               ],
             );
             cityId = created.id;

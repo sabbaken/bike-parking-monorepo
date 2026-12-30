@@ -18,6 +18,7 @@ import { shareAppLog } from '../../lib/app-log';
 import { usePalette } from '../../lib/appearance';
 import { authClient } from '../../lib/auth-client';
 import { useCountry } from '../../lib/country';
+import { countryName } from '../../lib/country-name';
 import { cacheSize as readCacheSize, clearCache } from '../../lib/cache';
 import type { LanguageChoice } from '../../lib/language';
 import { canChooseNavigationApp, navigationApps } from '../../lib/navigation';
@@ -47,15 +48,13 @@ export default function SettingsScreen() {
   const navigationOptions: { value: NavigationChoice; label: string }[] = [{ value: 'ask', label: t('settings.askNavigationApp') }, ...navigationApps];
   const { data: detectedCountry } = useCountry();
   const worldCities = useQuery(cityLeaderboardQueryOptions(apiUrl));
-  const countryNames = new Map(worldCities.data?.cities.map((city) => [city.countryCode, city.countryName[i18n.language] ?? city.countryName.en]));
-  // Only countries that have cities. The chosen one stays in the list even if its name is not loaded.
-  const countryCodes = new Set(countryNames.keys());
+  // Only countries that have cities. The chosen one stays in the list even if the cities are not loaded.
+  const countryCodes = new Set(worldCities.data?.cities.map((city) => city.countryCode));
   if (country !== 'auto') countryCodes.add(country);
   const countryOptions = [
-    // Shows what was detected, as that country may have no cities and so no name.
-    { value: 'auto', label: detectedCountry ? t('settings.autoCountryDetected', { country: countryNames.get(detectedCountry) ?? detectedCountry }) : t('settings.autoCountry') },
+    { value: 'auto', label: detectedCountry ? t('settings.autoCountryDetected', { country: countryName(detectedCountry, i18n.language) }) : t('settings.autoCountry') },
     ...[...countryCodes]
-      .map((code) => ({ value: code, label: countryNames.get(code) ?? code }))
+      .map((code) => ({ value: code, label: countryName(code, i18n.language) }))
       .sort((a, b) => a.label.localeCompare(b.label, i18n.language)),
   ];
 

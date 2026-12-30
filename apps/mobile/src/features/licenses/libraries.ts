@@ -9,6 +9,7 @@ export const libraries = [
   { name: 'TanStack Query', license: 'MIT', copyright: '© 2021-present Tanner Linsley' },
   { name: 'Redux Toolkit', license: 'MIT', copyright: '© 2018 Mark Erikson' },
   { name: 'React Redux', license: 'MIT', copyright: '© 2015-present Dan Abramov' },
+  { name: 'i18n-iso-countries', license: 'MIT', copyright: '© 2016 widdix GmbH' },
   { name: 'intl-pluralrules', license: 'ISC', copyright: '© 2015-2018 Eemeli Aro' },
 ];
 

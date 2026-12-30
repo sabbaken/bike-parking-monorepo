@@ -1,4 +1,4 @@
-import type { LeaderboardCity, LocalizedName } from '@bike-parking/contracts';
+import type { LeaderboardCity } from '@bike-parking/contracts';
 import { useTranslation } from '@bike-parking/i18n';
 import { cityLeaderboardQueryOptions } from '@bike-parking/queries';
 import { SegmentedControl } from '@expo/ui/community/segmented-control';
@@ -13,6 +13,7 @@ import { LoadErrorState } from '../../features/parking/load-error';
 import { apiUrl } from '../../lib/api-url';
 import { usePalette } from '../../lib/appearance';
 import { useCountry } from '../../lib/country';
+import { countryName } from '../../lib/country-name';
 import type { RootState } from '../../state/store';
 
 export default function LeaderboardScreen() {
@@ -26,15 +27,10 @@ export default function LeaderboardScreen() {
   const { data: detected, isPending: detecting, refetch: refetchCountry } = useCountry();
   const country = choice === 'auto' ? detected : choice;
   const worldCities = useQuery(cityLeaderboardQueryOptions(apiUrl));
-  // Loaded in advance, as it also names the country for the switch.
   const countryCities = useQuery({ ...cityLeaderboardQueryOptions(apiUrl, country ?? undefined), enabled: !!country });
 
   const cities = local ? countryCities : worldCities;
   const noCountry = local && !country && !detecting;
-  const localized = (name: LocalizedName) => name[i18n.language] ?? name.en;
-  const countryName = [countryCities, worldCities]
-    .flatMap(({ data }) => data?.cities ?? [])
-    .find(({ countryCode }) => countryCode === country)?.countryName;
 
   async function refresh() {
     setPulled(true);
@@ -47,7 +43,7 @@ export default function LeaderboardScreen() {
       <Text maxFontSizeMultiplier={1.5} accessibilityRole="header" style={[styles.title, { color: palette.text }]}>{t('tabs.leaderboard')}</Text>
       <SegmentedControl
         appearance={colorScheme}
-        values={[countryName ? localized(countryName) : t('leaderboard.myCountry'), t('leaderboard.global')]}
+        values={[country ? countryName(country, i18n.language) : t('leaderboard.myCountry'), t('leaderboard.global')]}
         selectedIndex={local ? 0 : 1}
         onChange={({ nativeEvent }) => setLocal(nativeEvent.selectedSegmentIndex === 0)}
         style={styles.scope}
@@ -67,8 +63,9 @@ export default function LeaderboardScreen() {
               <CityRow
                 key={city.id}
                 city={city}
-                name={localized(city.name)}
-                country={local ? undefined : localized(city.countryName)}
+                // Cities are shown in English in every language.
+                name={city.name.en}
+                country={local ? undefined : countryName(city.countryCode, i18n.language)}
               />
             ))}
           </ListGroup>

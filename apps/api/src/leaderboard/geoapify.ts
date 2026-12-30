@@ -57,14 +57,13 @@ export function parseCity(body: unknown): GeoapifyCity | null {
 
 export async function findCity(
   { latitude, longitude }: Coordinates,
-  language: 'en' | 'ru',
   apiKey: string,
 ): Promise<GeoapifyCity | null> {
   const query = new URLSearchParams({
     lat: String(latitude),
     lon: String(longitude),
     type: 'city',
-    lang: language,
+    lang: 'en',
     format: 'json',
   });
   const response = await fetch(
