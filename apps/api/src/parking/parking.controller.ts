@@ -96,6 +96,18 @@ export class ParkingController {
     return this.submissions.submit(session.user.id, key, request);
   }
 
+  @Header('Cache-Control', 'public, max-age=60')
+  @Header('X-Content-Type-Options', 'nosniff')
+  @Get('photo/:id/image')
+  photo(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query('variant') variant: unknown,
+  ) {
+    if (variant !== 'thumbnail' && variant !== 'full')
+      throw new BadRequestException({ code: 'INVALID_INPUT' });
+    return this.parking.photo(id, variant === 'thumbnail');
+  }
+
   @Header('Cache-Control', 'private, no-store')
   @Get(':id/photo-access')
   @UseGuards(AuthGuard)

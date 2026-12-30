@@ -67,6 +67,9 @@ export default function MapScreen() {
   const tabBarInset = Platform.OS === 'ios' ? insets.bottom : 0;
   const zoomedOut = viewport.zoom < minParkingZoom;
   const map = useQuery({ ...mapQueryOptions(apiUrl, viewport), enabled: !zoomedOut });
+  // A failed request for a new area has no data. The parkings loaded before stay on the map.
+  const [markers, setMarkers] = useState(map.data?.markers);
+  if (map.data && map.data.markers !== markers) setMarkers(map.data.markers);
   const session = authClient.useSession();
 
   useEffect(() => {
@@ -226,7 +229,7 @@ export default function MapScreen() {
         ref={mapRef}
         initial={initial}
         viewport={viewport}
-        markers={zoomedOut ? undefined : map.data?.markers}
+        markers={zoomedOut ? undefined : markers}
         onMarkerPress={openMarker}
         onCameraMove={onCameraMove}
         onGesture={onGesture}

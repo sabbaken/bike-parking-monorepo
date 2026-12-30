@@ -1,4 +1,9 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  ServiceUnavailableException,
+  StreamableFile,
+} from '@nestjs/common';
 import type {
   Coordinates,
   MapMarker,
@@ -8,6 +13,7 @@ import type {
 } from '@bike-parking/contracts';
 import { DataSource } from 'typeorm';
 import { MediaStorageService } from '../media/media-storage.service';
+import { publicPhotoUrl } from '../media/public-media-url';
 import { shownSpotId, spotsShownAs } from './merged-spots';
 
 interface MapRow extends Coordinates {
@@ -146,14 +152,34 @@ export class ParkingService {
       ...summary,
       coordinates: { latitude, longitude },
       status: 'published',
-      photos: await Promise.all(
-        photos.map(async ({ id, key, thumbnailKey, placeholder }) => ({
-          id,
-          url: await this.storage.publicUrl(key),
-          thumbnailUrl: await this.storage.publicUrl(thumbnailKey),
-          placeholder,
-        })),
-      ),
+      photos: photos.map(({ id, key, thumbnailKey, placeholder }) => ({
+        id,
+        url: publicPhotoUrl(id, 'full', key),
+        thumbnailUrl: publicPhotoUrl(id, 'thumbnail', thumbnailKey),
+        placeholder,
+      })),
     };
+  }
+
+  // Open to everyone, so it finds only the photos that the parking screen shows.
+  async photo(id: string, thumbnail: boolean) {
+    const [row]: { key: string }[] = await this.db.query(
+      `SELECT CASE WHEN $2 THEN p.public_thumbnail_key ELSE p.public_key END AS key
+       FROM parking_photos p JOIN parking_spots s ON s.id = p.spot_id
+       WHERE p.id = $1 AND p.status = 'approved' AND s.status = 'published'
+         AND p.public_key IS NOT NULL AND p.public_thumbnail_key IS NOT NULL`,
+      [id, thumbnail],
+    );
+    if (!row) throw new NotFoundException({ code: 'NOT_FOUND' });
+    try {
+      return new StreamableFile(await this.storage.readPublic(row.key), {
+        type: 'image/jpeg',
+      });
+    } catch (error) {
+      if ((error as { name?: string })?.name === 'NoSuchKey') {
+        throw new NotFoundException({ code: 'NOT_FOUND' });
+      }
+      throw new ServiceUnavailableException({ code: 'STORAGE_UNAVAILABLE' });
+    }
   }
 }

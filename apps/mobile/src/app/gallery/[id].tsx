@@ -8,6 +8,7 @@ import { useState } from 'react';
 import { ActivityIndicator, FlatList, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { LoadError } from '../../features/parking/load-error';
+import { SpotPhoto } from '../../features/parking/spot-photo';
 import { useReport } from '../../features/reports/use-report';
 import { ScreenHeader } from '../../features/submissions/screen-header';
 import { apiUrl } from '../../lib/api-url';
@@ -99,15 +100,11 @@ function Gallery({ spot, photos, photo, onPhotoError }: { spot: string; photos: 
         getItemLayout={(_, i) => ({ length: width, offset: width * i, index: i })}
         onMomentumScrollEnd={(event) => setIndex(Math.round(event.nativeEvent.contentOffset.x / width))}
         renderItem={({ item, index: itemIndex }) => (
-          <Image
-            cachePolicy="memory-disk"
-            accessible
-            accessibilityLabel={t('photos.ofParkingNumbered', { number: itemIndex + 1 })}
-            // Signed links change with every response, the photo itself does not.
-            source={{ uri: item.url, cacheKey: `${item.id}-full` }}
-            placeholder={item.placeholder}
+          <SpotPhoto
+            photo={item}
+            variant="full"
+            label={t('photos.ofParkingNumbered', { number: itemIndex + 1 })}
             onError={onPhotoError}
-            contentFit="contain"
             style={{ width, height: '100%' }}
           />
         )}

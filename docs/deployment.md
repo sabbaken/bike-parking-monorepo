@@ -20,7 +20,7 @@ terraform -chdir=infra/cloudflare plan -out=release.tfplan
 terraform -chdir=infra/cloudflare apply release.tfplan
 ```
 
-Store the local state somewhere safe and keep it for future runs. Check that the plan contains only the expected changes. Issue a separate R2 API token for the API with Object Read & Write permissions for the two photo buckets only, and another one for database backups, for `bike-parking-backups` only. Take the Access Key ID and Secret Access Key from Cloudflare, and the S3 endpoint from the `s3_endpoint` output. The API signs links with this same key, so links already issued stop working once it is revoked.
+Store the local state somewhere safe and keep it for future runs. Check that the plan contains only the expected changes. Issue a separate R2 API token for the API with Object Read & Write permissions for the two photo buckets only, and another one for database backups, for `bike-parking-backups` only. Take the Access Key ID and Secret Access Key from Cloudflare, and the S3 endpoint from the `s3_endpoint` output.
 
 On the VPS, create a file with `0600` permissions outside the repository, for example `/etc/bike-parking/production.env`, and fill it in:
 

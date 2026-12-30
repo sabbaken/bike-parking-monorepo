@@ -11,6 +11,7 @@ import { useSelector } from 'react-redux';
 import { isActiveAdmin } from '../../features/moderation/access';
 import { LoadError } from '../../features/parking/load-error';
 import { PillButton } from '../../features/parking/pill-button';
+import { SpotPhoto } from '../../features/parking/spot-photo';
 import { useReport } from '../../features/reports/use-report';
 import { ScreenHeader } from '../../features/submissions/screen-header';
 import { apiUrl } from '../../lib/api-url';
@@ -104,15 +105,7 @@ export default function SpotScreen() {
                 accessibilityLabel={t('parking.openPhoto', { number: index + 1, total: data.photos.length })}
                 onPress={() => router.push({ pathname: '/gallery/[id]', params: { id, photo: photo.id } })}
               >
-                <Image
-                  cachePolicy="memory-disk"
-                  // Signed links change with every response, the photo itself does not.
-                  source={{ uri: photo.thumbnailUrl, cacheKey: `${photo.id}-thumbnail` }}
-                  placeholder={photo.placeholder}
-                  onError={refreshPhotoLinks}
-                  contentFit="cover"
-                  style={photoStyle}
-                />
+                <SpotPhoto photo={photo} variant="thumbnail" onError={refreshPhotoLinks} style={photoStyle} />
               </Pressable>
             ))}
             {canAddPhoto && (

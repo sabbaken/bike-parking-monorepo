@@ -153,7 +153,7 @@ function parking(
 
   it('shows nearby spots as one with all their photos until they are gone', async () => {
     const service = new ParkingService(db, {
-      publicUrl: async (key: string) => key,
+      readPublic: async (key: string) => Buffer.from(key),
     } as any);
     const shown = async () => {
       const { markers } = await service.map({
@@ -173,11 +173,14 @@ function parking(
     const [first, second] = (await spots()).map(
       ({ spot_id }: { spot_id: string }) => spot_id,
     );
-    await db.query(
+    const photos: { id: string; spot_id: string }[] = await db.query(
       `INSERT INTO parking_photos (spot_id, private_key, private_thumbnail_key, public_key, public_thumbnail_key, status)
-       SELECT id, id::text, id || 't', id::text, id || 't', 'approved' FROM unnest($1::uuid[]) AS id`,
+       SELECT id, id::text, id || 't', id::text, id || 't', 'approved' FROM unnest($1::uuid[]) AS id
+       RETURNING id, spot_id`,
       [[user, first]],
     );
+    const photoOf = (spot: string) =>
+      photos.find(({ spot_id }) => spot_id === spot)!.id;
 
     expect(await mergeSpots(db)).toEqual({ merged: 1, changed: 1 });
     expect(await mergeSpots(db)).toEqual({ merged: 1, changed: 0 });
@@ -185,10 +188,24 @@ function parking(
     for (const id of [user, first]) {
       const spot = await service.spot(id);
       expect(spot.id).toBe(user);
-      expect(spot.photos.map(({ url }) => url).sort()).toEqual(
-        [user, first].sort(),
+      expect(spot.photos.map(({ id }) => id).sort()).toEqual(
+        photos.map(({ id }) => id).sort(),
       );
     }
+    const image = async (id: string, thumbnail: boolean) =>
+      (await service.photo(id, thumbnail)).getStream().read()?.toString();
+    expect(await image(photoOf(first), false)).toBe(first);
+    expect(await image(photoOf(first), true)).toBe(`${first}t`);
+    // A taken down photo is closed at once, before its files are deleted.
+    await db.query(
+      "UPDATE parking_photos SET status = 'removed' WHERE id = $1",
+      [photoOf(first)],
+    );
+    await expect(service.photo(photoOf(first), false)).rejects.toThrow();
+    await db.query(
+      "UPDATE parking_photos SET status = 'approved' WHERE id = $1",
+      [photoOf(first)],
+    );
 
     // Without the shown spot the others are back at once, and the next run merges them with each other.
     await db.query(
@@ -196,6 +213,7 @@ function parking(
       [user],
     );
     expect(await shown()).toEqual([first, second].sort());
+    await expect(service.photo(photoOf(user), false)).rejects.toThrow();
     expect((await service.spot(first)).photos).toHaveLength(1);
     expect(await mergeSpots(db)).toEqual({ merged: 1, changed: 2 });
     expect(await shown()).toEqual([first]);
