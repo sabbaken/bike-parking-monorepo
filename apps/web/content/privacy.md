@@ -24,6 +24,8 @@ We keep the files of rejected and hidden photos for about 7 days so that the dec
 
 Your sign-in session is kept in your device's secure storage. The app also stores its settings on your device.
 
+To help find connection problems, the app keeps a log of its network requests, their errors and changes of the network type for up to 7 days. The log does not contain your coordinates, email address or sign-in data. It leaves your device only if you share it from Settings, and you can delete it there by clearing the cache.
+
 ## Who else processes data
 
 Google and Apple provide sign-in. Maps are provided by Apple Maps on iOS and Google Maps on Android. If you open a route in another app, that app receives the coordinates of the parking spot. These services process data under their own policies.

@@ -14,10 +14,11 @@ import { LoadError } from '../../features/parking/load-error';
 import { MenuRow } from '../../features/parking/menu-row';
 import { PillButton } from '../../features/parking/pill-button';
 import { apiUrl } from '../../lib/api-url';
+import { shareAppLog } from '../../lib/app-log';
 import { usePalette } from '../../lib/appearance';
 import { authClient } from '../../lib/auth-client';
 import { useCountry } from '../../lib/country';
-import { clearImageCache, imageCacheSize } from '../../lib/image-cache';
+import { cacheSize as readCacheSize, clearCache } from '../../lib/cache';
 import type { LanguageChoice } from '../../lib/language';
 import { canChooseNavigationApp, navigationApps } from '../../lib/navigation';
 import { type AppDispatch, type NavigationChoice, type RootState, setCountry, setLanguage, setNavigationApp, setTheme, type Theme } from '../../state/store';
@@ -58,18 +59,28 @@ export default function SettingsScreen() {
       .sort((a, b) => a.label.localeCompare(b.label, i18n.language)),
   ];
 
-  // The cache grows while the user looks at photos on other screens.
-  useFocusEffect(useCallback(() => setCacheSize(imageCacheSize()), []));
+  // The cache grows while the user is on other screens.
+  useFocusEffect(useCallback(() => setCacheSize(readCacheSize()), []));
 
-  async function clearCache() {
+  async function emptyCache() {
     setPending('cache');
     try {
-      await clearImageCache();
+      await clearCache();
     } catch {
       Alert.alert(t('settings.clearCacheFailed'));
     } finally {
-      setCacheSize(imageCacheSize());
+      setCacheSize(readCacheSize());
       setPending(undefined);
+    }
+  }
+
+  async function shareLog() {
+    try {
+      await shareAppLog();
+    } catch {
+      Alert.alert(t('settings.shareLogFailed'));
+    } finally {
+      setCacheSize(readCacheSize());
     }
   }
 
@@ -152,12 +163,13 @@ export default function SettingsScreen() {
           )}
         </ListGroup>
         <ListGroup>
+          <ListRow label={t('settings.shareLog')} disabled={!!pending} onPress={() => void shareLog()} />
           <ListRow
             label={t('settings.clearCache')}
             value={cacheSize === undefined ? undefined : t('settings.megabytes', { size: new Intl.NumberFormat(i18n.language).format(cacheSize) })}
             disabled={!!pending || cacheSize === 0}
             busy={pending === 'cache'}
-            onPress={() => void clearCache()}
+            onPress={() => void emptyCache()}
           />
         </ListGroup>
         <ListGroup title={t('settings.documents')}>

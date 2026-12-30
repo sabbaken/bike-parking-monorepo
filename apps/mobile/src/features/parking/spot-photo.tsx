@@ -3,6 +3,7 @@ import { useTranslation } from '@bike-parking/i18n';
 import { Image } from 'expo-image';
 import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { log } from '../../lib/app-log';
 import { usePalette } from '../../lib/appearance';
 
 // Pauses before automatic retries, in milliseconds. After them the user retries by hand.
@@ -41,7 +42,8 @@ export function SpotPhoto({ photo, variant, label, onError, style }: {
         source={{ uri: variant === 'full' ? photo.url : photo.thumbnailUrl, cacheKey: `${photo.id}-${variant}` }}
         placeholder={photo.placeholder}
         onLoad={() => setLoading((current) => ({ ...current, retries: 0, state: 'loading' }))}
-        onError={() => {
+        onError={({ error }) => {
+          log('photo', { id: photo.id, variant, error });
           setLoading((current) => ({ ...current, state: current.retries < retryDelays.length ? 'waiting' : 'failed' }));
           onError();
         }}

@@ -7,7 +7,11 @@ import { ActivityIndicator, Platform, useColorScheme, View } from 'react-native'
 import { Provider, useSelector } from 'react-redux';
 import { welcomeBackground } from '../features/auth/welcome-layout';
 import { initializeSettings, type RootState, store } from '../state/store';
+import { startAppLog } from '../lib/app-log';
 import { usePalette } from '../lib/appearance';
+
+// Before the first render, so that the log has the first requests.
+startAppLog();
 
 const queryClient = new QueryClient();
 
