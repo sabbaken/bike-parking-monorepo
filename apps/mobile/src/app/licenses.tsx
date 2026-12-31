@@ -1,9 +1,13 @@
 import { useTranslation } from '@bike-parking/i18n';
+import Constants from 'expo-constants';
 import { Linking, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { libraries, licenseTexts } from '../features/licenses/libraries';
 import { ListGroup, ListRow } from '../features/parking/list-group';
 import { usePalette } from '../lib/appearance';
+
+const { version, extra } = Constants.expoConfig ?? {};
+const build = [version, extra?.commit && `(${extra.commit})`].filter(Boolean).join(' ');
 
 export default function LicensesScreen() {
   const { t } = useTranslation();
@@ -11,6 +15,12 @@ export default function LicensesScreen() {
   const insets = useSafeAreaInsets();
   return (
     <ScrollView contentInsetAdjustmentBehavior="never" contentContainerStyle={[styles.body, { paddingBottom: insets.bottom + 20 }]}>
+      <ListGroup>
+        <View style={styles.library}>
+          <Text maxFontSizeMultiplier={2} style={[styles.name, { color: palette.text }]}>{t('licenses.version')}</Text>
+          <Text selectable maxFontSizeMultiplier={2} style={[styles.small, { color: palette.secondary }]}>{build}</Text>
+        </View>
+      </ListGroup>
       <ListGroup title={t('licenses.mapData')}>
         <Text maxFontSizeMultiplier={2} style={[styles.text, { color: palette.text }]}>{t('licenses.osm')}</Text>
         <ListRow role="link" label="© OpenStreetMap" chevron onPress={() => void Linking.openURL('https://www.openstreetmap.org/copyright')} />

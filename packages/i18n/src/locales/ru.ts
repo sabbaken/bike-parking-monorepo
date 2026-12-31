@@ -290,6 +290,7 @@ export const ru = {
   },
   licenses: {
     title: 'Лицензии',
+    version: 'Версия приложения',
     mapData: 'Данные карты',
     osm: 'Часть парковок взята из OpenStreetMap. Это данные © участников OpenStreetMap, они доступны по лицензии ODbL.',
     libraries: 'Библиотеки',

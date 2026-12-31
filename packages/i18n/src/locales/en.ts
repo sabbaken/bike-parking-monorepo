@@ -292,6 +292,7 @@ export const en: Translation = {
   },
   licenses: {
     title: 'Licenses',
+    version: 'App version',
     mapData: 'Map data',
     osm: 'Some parking spots come from OpenStreetMap. This data is © OpenStreetMap contributors and is available under the ODbL license.',
     libraries: 'Libraries',
