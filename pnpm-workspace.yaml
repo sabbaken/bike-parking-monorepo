@@ -6,6 +6,7 @@ allowBuilds:
   '@nestjs/core': false
   '@parcel/watcher': false
   esbuild: true
+  msgpackr-extract: false
   sharp: true
   unrs-resolver: true
 

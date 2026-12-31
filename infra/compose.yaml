@@ -29,6 +29,17 @@ services:
       timeout: 5s
       retries: 20
 
+  redis:
+    image: redis:7-alpine
+    command: ['redis-server', '--appendonly', 'yes', '--maxmemory-policy', 'noeviction']
+    volumes:
+      - redis:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
   api:
     build:
       context: ..
@@ -63,22 +74,25 @@ services:
       timeout: 5s
       retries: 20
 
-  # Loads parkings from open data once a month. Not a part of the default stack: a country file takes gigabytes.
-  parking-sync:
-    profiles: ['sync']
+  parking-jobs:
+    profiles: ['jobs']
     build:
       context: ..
       dockerfile: infra/Dockerfile
       pull: true
       no_cache: true
-    command: ['node', 'dist/parking-sync/main.js', '--watch']
+    command: ['node', 'dist/parking-jobs/main.js']
     init: true
     restart: unless-stopped
     environment:
+      REDIS_URL: redis://redis:6379
       DATABASE_URL: postgres://bike_parking:bike_parking@db:5432/bike_parking
     depends_on:
-      db:
+      api:
+        condition: service_healthy
+      redis:
         condition: service_healthy
 
 volumes:
+  redis:
   db:

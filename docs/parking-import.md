@@ -8,10 +8,12 @@ Parking spots are loaded from OpenStreetMap: the service downloads a country fil
 pnpm parking:sync PL --dry-run  # show changes without saving anything
 pnpm parking:sync PL            # import now
 pnpm parking:sync --merge-only  # only merge nearby spots, without importing
-docker compose -f infra/compose.yaml --profile sync up -d --build parking-sync  # update once a month
+docker compose -f infra/compose.yaml --profile jobs up -d --build --wait  # start the local queue worker
 ```
 
-Apply the migrations before running it. Once an hour, the service checks which countries are due for an update, and it retries a failed import after a day. The run history is stored in `parking_sync_runs`.
+Apply migrations before using the manual commands. For a host-based API, start the database with `pnpm infra:up`. For the Compose stack, the worker waits for the API to finish migrations.
+
+The Nest BullMQ worker uses Redis to store its schedule and jobs. Each country is scheduled for midnight UTC on the first day of each month. A failed import is retried up to twice, one day apart. Import history is stored in `parking_sync_runs`. The queue runs one job at a time, and maintenance takes priority over pending imports.
 
 - A point within 10 m of an existing parking spot is linked to it; the rest are published immediately.
 - Coordinates corrected by a moderator and archived status are not changed.
@@ -21,7 +23,7 @@ Apply the migrations before running it. Once an hour, the service checks which c
 
 ### Merging nearby spots
 
-After every import, and at least once a day, the same service merges published parking spots within 7.5 m of each other into one point on the map, whatever their source. The spots themselves stay in the database: `parking_spots.merged_into` points to the one shown for all of them. A spot added by a user is preferred, then one with photos.
+After every successful import and on a daily schedule, the worker merges published parking spots within 7.5 m of each other into one point on the map, whatever their source. The spots themselves stay in the database: `parking_spots.merged_into` points to the one shown for all of them. A spot added by a user is preferred, then one with photos.
 
 - The merged point shows the photos of all its spots. New photos go to the shown spot, and the photo limits are shared.
 - When the shown spot is archived, the others return to the map immediately. Moved spots are merged or separated on the next run.
@@ -29,12 +31,12 @@ After every import, and at least once a day, the same service merges published p
 
 ### Parking density
 
-When the map is zoomed out (below `minParkingZoom` in `packages/contracts/src/parking.ts`), it shows how many parking spots there are in each cell of a grid instead of the spots. Right after every merge, the same service counts them for every such zoom and saves the result to `parking_density_cells`, so the numbers can be about a day old. `--merge-only` updates them too.
+When the map is zoomed out (below `minParkingZoom` in `packages/contracts/src/parking.ts`), it shows how many parking spots there are in each cell of a grid instead of the spots. After a successful merge, the worker queues a separate job that counts them for every such zoom and saves the result to `parking_density_cells`, so the numbers can be about a day old. `--merge-only` updates them too.
 
 - Only the spots shown on the map are counted: merged ones count once, archived ones don't count.
-- `GET /parking/density` only reads the saved cells. Until the service has run for the first time, it returns nothing.
+- `GET /parking/density` only reads the saved cells. The daily schedule queues a merge immediately when first registered in Redis. Until the first density job completes, an empty table returns no cells.
 - The grid is defined in `apps/api/src/parking/density-grid.ts`. After changing it, run `pnpm parking:sync --merge-only`.
 
-A new source implements `ParkingProvider` and is added to the list in `apps/api/src/parking-sync/main.ts`. OpenStreetMap data is distributed under the [ODbL](https://www.openstreetmap.org/copyright) license. The source is shown on the parking spot card, and the license link is in the app under "Settings → Licenses" and in the terms of use on the website.
+A new source implements `ParkingProvider` and is registered with the job scheduler in `apps/api/src/parking-jobs/parking-jobs.module.ts`. OpenStreetMap data is distributed under the [ODbL](https://www.openstreetmap.org/copyright) license. The source is shown on the parking spot card, and the license link is in the app under "Settings → Licenses" and in the terms of use on the website.
 
 To check the rules against an empty database: `TEST_DATABASE_URL=postgres://… pnpm --filter @bike-parking/api test:e2e`.

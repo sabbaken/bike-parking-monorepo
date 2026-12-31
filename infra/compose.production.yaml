@@ -16,6 +16,18 @@ services:
       timeout: 3s
       retries: 20
 
+  redis:
+    restart: unless-stopped
+    image: redis:7-alpine
+    command: ['redis-server', '--appendonly', 'yes', '--maxmemory-policy', 'noeviction']
+    volumes:
+      - redis:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
   api:
     restart: unless-stopped
     image: ghcr.io/sabbaken/bike-parking-monorepo-api:${API_VERSION:-latest}
@@ -77,23 +89,22 @@ services:
       db:
         condition: service_healthy
 
-  # Loads parkings from open data once a month. Not a part of the default stack: a country file takes gigabytes.
-  parking-sync:
-    profiles: ['sync']
+  parking-jobs:
     image: ghcr.io/sabbaken/bike-parking-monorepo-api:${API_VERSION:-latest}
-    command: ['node', 'dist/parking-sync/main.js', '--watch']
-    # Shows the downloaded file on the host. Create the directory first: the container writes as UID 1000.
-    volumes:
-      - ./sync-tmp:/tmp
+    command: ['node', 'dist/parking-jobs/main.js']
     init: true
     restart: unless-stopped
     environment:
+      REDIS_URL: redis://redis:6379
       DATABASE_URL: postgres://bike_parking:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@db:5432/bike_parking
     depends_on:
-      db:
+      api:
+        condition: service_healthy
+      redis:
         condition: service_healthy
 
 volumes:
+  redis:
   db:
 
 networks:

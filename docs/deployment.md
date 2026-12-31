@@ -44,11 +44,11 @@ From the repository root on the VPS:
 
 ```sh
 docker compose --env-file /etc/bike-parking/production.env -f infra/compose.production.yaml pull
-docker compose --env-file /etc/bike-parking/production.env -f infra/compose.production.yaml up -d --wait
+docker compose --env-file /etc/bike-parking/production.env -f infra/compose.production.yaml up -d --wait --remove-orphans
 curl -fsS http://127.0.0.1:3000/health
 ```
 
-The API connects to Caddy's external Docker network, `proxy`; set `CADDY_NETWORK` to use a different name. Configure Caddy to proxy the domain from `BETTER_AUTH_URL` to `bike-parking-api:3000`. On the VPS itself, the API is available at `127.0.0.1:3000`. If the port is taken, set `API_PORT`. PostgreSQL is available inside the Compose network, and its data is stored in a named volume. The API runs migrations on startup. Back up the database before an update that includes migrations. By default, this Compose file creates a separate database, so existing data has to be migrated separately. To import parking spots, use the `--profile sync` profile.
+The API connects to Caddy's external Docker network, `proxy`; set `CADDY_NETWORK` to use a different name. Configure Caddy to proxy the domain from `BETTER_AUTH_URL` to `bike-parking-api:3000`. On the VPS itself, the API is available at `127.0.0.1:3000`. If the port is taken, set `API_PORT`. PostgreSQL is available inside the Compose network, and its data is stored in a named volume. The API runs migrations on startup. Back up the database before an update that includes migrations. By default, this Compose file creates a separate database, so existing data has to be migrated separately. The production stack starts `parking-jobs` automatically after the API and Redis are healthy. Redis stores the job schedule and queue in a named volume. The worker needs several gigabytes of free disk space for temporary OpenStreetMap extracts. When upgrading from the old `parking-sync` service, `--remove-orphans` stops that container. Check the first merge and density rebuild with `docker compose logs parking-jobs` using the same environment file and Compose file.
 
 ### Backups
 
