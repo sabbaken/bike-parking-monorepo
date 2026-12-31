@@ -7,6 +7,7 @@ import { Logger } from '@nestjs/common';
 import db from '../database/data-source';
 import { mergeSpots } from './merge-spots';
 import { osmProvider } from './osm-provider';
+import { updateParkingDensity } from './parking-density';
 import { step } from './progress';
 import type { ParkingProvider } from './provider';
 import { syncRegion, type SyncOptions } from './sync-region';
@@ -66,6 +67,9 @@ async function run(
 
 async function merge() {
   logger.log(`Merging spots: done. ${JSON.stringify(await mergeSpots(db))}`);
+  logger.log(
+    `Parking density: done. ${JSON.stringify(await updateParkingDensity(db))}`,
+  );
 }
 
 async function isDue({ source }: ParkingProvider, region: string) {

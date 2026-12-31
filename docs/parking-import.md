@@ -27,6 +27,14 @@ After every import, and at least once a day, the same service merges published p
 - When the shown spot is archived, the others return to the map immediately. Moved spots are merged or separated on the next run.
 - Moderators see all the spots under "nearby" and edit each one separately.
 
+### Parking density
+
+When the map is zoomed out (below `minParkingZoom` in `packages/contracts/src/parking.ts`), it shows how many parking spots there are in each cell of a grid instead of the spots. Right after every merge, the same service counts them for every such zoom and saves the result to `parking_density_cells`, so the numbers can be about a day old. `--merge-only` updates them too.
+
+- Only the spots shown on the map are counted: merged ones count once, archived ones don't count.
+- `GET /parking/density` only reads the saved cells. Until the service has run for the first time, it returns nothing.
+- The grid is defined in `apps/api/src/parking/density-grid.ts`. After changing it, run `pnpm parking:sync --merge-only`.
+
 A new source implements `ParkingProvider` and is added to the list in `apps/api/src/parking-sync/main.ts`. OpenStreetMap data is distributed under the [ODbL](https://www.openstreetmap.org/copyright) license. The source is shown on the parking spot card, and the license link is in the app under "Settings → Licenses" and in the terms of use on the website.
 
 To check the rules against an empty database: `TEST_DATABASE_URL=postgres://… pnpm --filter @bike-parking/api test:e2e`.

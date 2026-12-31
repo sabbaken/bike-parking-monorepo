@@ -53,8 +53,17 @@ function markerColor(marker: MapMarker) {
   return marker.hasPhotos === false ? noPhotosColor : defaultColor;
 }
 
+// Two significant digits: 340, 1.2K, 20K, 1M. A label has to fit in the circle, and fewer different labels mean fewer bitmaps.
+function compactCount(count: number) {
+  if (count < 100) return String(count);
+  const step = 10 ** (String(count).length - 2);
+  const rounded = Math.round(count / step) * step;
+  if (rounded >= 1_000_000) return `${rounded / 1_000_000}M`;
+  return rounded >= 1000 ? `${rounded / 1000}K` : String(rounded);
+}
+
 function markerLabel(marker: MapMarker) {
-  return marker.kind === 'spot' ? 'P' : marker.count > 99 ? '99+' : String(marker.count);
+  return marker.kind === 'spot' ? 'P' : compactCount(marker.count);
 }
 
 // Circle diameters in points. An icon on iOS can't be larger than 50.
@@ -63,9 +72,9 @@ const normalDiameter = 44;
 const minClusterDiameter = 28;
 const maxClusterDiameter = 50;
 
-// Grows evenly with every doubling of the count: from 2 parkings to "99+".
+// Grows evenly with every doubling of the count: from 2 parkings to 100. Density markers can have a count of 1.
 function clusterDiameter(count: number) {
-  const share = Math.log(Math.min(count, 100) / 2) / Math.log(100 / 2);
+  const share = Math.log(Math.min(Math.max(count, 2), 100) / 2) / Math.log(100 / 2);
   return Math.round(minClusterDiameter + (maxClusterDiameter - minClusterDiameter) * share);
 }
 
@@ -208,7 +217,7 @@ export function NativeParkingMap({
             textColor: '#00000000',
             // A title would be drawn under the circle. VoiceOver reads this invisible text instead,
             // and it is short because taps on it count as taps on the marker.
-            text: marker.kind === 'spot' ? t('map.shortSpot', { number: marker.number }) : t('map.shortCluster', { total: marker.count }),
+            text: marker.kind === 'spot' ? t('map.shortSpot', { number: marker.number }) : t('map.shortCluster', { total: compactCount(marker.count) }),
           }))]}
           onCameraMove={cameraChanged}
           onMapClick={({ coordinates }) => selectLegacyAppleMarker(coordinates)}

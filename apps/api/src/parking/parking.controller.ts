@@ -14,6 +14,7 @@ import {
   Query,
 } from '@nestjs/common';
 import {
+  densityViewportSchema,
   mapViewportSchema,
   coordinatesSchema,
   createReportSchema,
@@ -58,6 +59,16 @@ export class ParkingController {
     if (!parsed.success)
       throw new BadRequestException({ code: 'INVALID_INPUT' });
     return this.parking.map(parsed.data);
+  }
+
+  // Counted about once a day, see parking-sync/parking-density.ts.
+  @Header('Cache-Control', 'no-store')
+  @Get('density')
+  density(@Query() raw: unknown) {
+    const parsed = densityViewportSchema.safeParse(raw);
+    if (!parsed.success)
+      throw new BadRequestException({ code: 'INVALID_INPUT' });
+    return this.parking.density(parsed.data);
   }
 
   @Get('nearby')

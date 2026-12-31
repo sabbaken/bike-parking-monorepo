@@ -1,4 +1,4 @@
-import type { Coordinates, MapMarker } from '@bike-parking/contracts';
+import { minParkingZoom, type Coordinates, type MapMarker } from '@bike-parking/contracts';
 import { useTranslation } from '@bike-parking/i18n';
 import { mapQueryOptions } from '@bike-parking/queries';
 import { useQuery } from '@tanstack/react-query';
@@ -24,8 +24,6 @@ import { saveRegion, type RootState } from '../../state/store';
 const attributionGap = 32;
 const addButtonBottom = Platform.OS === 'ios' ? 12 : attributionGap;
 const addButtonHeight = 50;
-// Roughly 2–4 km across a phone screen. Parkings are not requested or shown when the map is zoomed out further.
-const minParkingZoom = 13;
 // Every launch opens the user's position with this zoom. The API stops grouping parkings from it.
 const launchZoom = 16;
 const glass = isLiquidGlassAvailable();
@@ -66,10 +64,13 @@ export default function MapScreen() {
   // On iOS the screen extends beneath the tab bar and the tab's insets include it. On Android NativeTabs already pads the content.
   const tabBarInset = Platform.OS === 'ios' ? insets.bottom : 0;
   const zoomedOut = viewport.zoom < minParkingZoom;
-  const map = useQuery({ ...mapQueryOptions(apiUrl, viewport), enabled: !zoomedOut });
-  // A failed request for a new area has no data. The parkings loaded before stay on the map.
+  const map = useQuery(mapQueryOptions(apiUrl, viewport));
+  // The markers loaded before stay on the map while a new area is loading and when its request fails.
+  // But without the density they are removed: single parkings must not stay on a map of a whole country.
   const [markers, setMarkers] = useState(map.data?.markers);
-  if (map.data && map.data.markers !== markers) setMarkers(map.data.markers);
+  const loaded = map.isPlaceholderData ? undefined : map.data?.markers;
+  const shown = zoomedOut && map.isLoadingError ? undefined : loaded ?? markers;
+  if (shown !== markers) setMarkers(shown);
   const session = authClient.useSession();
 
   useEffect(() => {
@@ -229,7 +230,7 @@ export default function MapScreen() {
         ref={mapRef}
         initial={initial}
         viewport={viewport}
-        markers={zoomedOut ? undefined : markers}
+        markers={markers}
         onMarkerPress={openMarker}
         onCameraMove={onCameraMove}
         onGesture={onGesture}

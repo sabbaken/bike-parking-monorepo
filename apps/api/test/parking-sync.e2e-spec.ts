@@ -1,8 +1,11 @@
+import { minParkingZoom } from '@bike-parking/contracts';
 import { DataSource } from 'typeorm';
 import { databaseOptions } from '../src/database/data-source';
 import { LeaderboardService } from '../src/leaderboard/leaderboard.service';
+import { densityCellAt } from '../src/parking/density-grid';
 import { ParkingService } from '../src/parking/parking.service';
 import { mergeSpots } from '../src/parking-sync/merge-spots';
+import { updateParkingDensity } from '../src/parking-sync/parking-density';
 import type { SourceParking } from '../src/parking-sync/provider';
 import { syncRegion } from '../src/parking-sync/sync-region';
 
@@ -217,6 +220,90 @@ function parking(
     expect((await service.spot(first)).photos).toHaveLength(1);
     expect(await mergeSpots(db)).toEqual({ merged: 1, changed: 2 });
     expect(await shown()).toEqual([first]);
+  });
+
+  it('counts shown parkings in advance for the zoomed out map', async () => {
+    const service = new ParkingService(db, {} as any);
+    const area = { west: 20.9, south: 51.9, east: 21.1, north: 52.1 };
+    const world = { west: -180, south: -90, east: 180, north: 90 };
+    const total = (cells: { count: number }[]) =>
+      cells.reduce((sum, { count }) => sum + count, 0);
+    // The first two are shown as one, and the archived one isn't shown.
+    await sync([
+      parking('node/1', 21),
+      parking('node/2', 21.00005),
+      ...Array.from({ length: 40 }, (_, index) =>
+        parking(`near/${index}`, 20.92 + index / 250, 51.921 + index / 250),
+      ),
+      parking('node/3', 21.05),
+      parking('node/4', -74, 40.7),
+      parking('node/5', 151, -33.9),
+    ]);
+    await decide('node/3', "status = 'archived'");
+    await db.query(
+      `INSERT INTO parking_photos (spot_id, private_key, private_thumbnail_key, public_key, public_thumbnail_key, status)
+       SELECT spot_id, 'a', 'b', 'a', 'b', 'approved' FROM parking_spot_sources WHERE external_id = 'node/2'`,
+    );
+    await mergeSpots(db);
+    expect(await updateParkingDensity(db)).toMatchObject({ parkings: 43 });
+    for (let zoom = 0; zoom < minParkingZoom; zoom++)
+      expect(total((await service.density({ ...world, zoom })).cells)).toBe(43);
+    // Europe and America are apart even on the farthest zoom.
+    const { cells: farthest } = await service.density({ ...world, zoom: 0 });
+    expect(farthest.map(({ count }) => count).sort()).toEqual([1, 1, 41]);
+
+    // Every cell of the last zoom is made of whole cells of the live map, so both show the same numbers.
+    const { cells } = await service.density({
+      ...area,
+      zoom: minParkingZoom - 1,
+    });
+    const { markers } = await service.map({ ...area, zoom: minParkingZoom });
+    const live = new Map<string, { count: number; hasPhotos: boolean }>();
+    for (const marker of markers) {
+      const { x, y } = densityCellAt(marker.coordinates, minParkingZoom - 1);
+      const id = `density:${minParkingZoom - 1}:${x}:${y}`;
+      const cell = live.get(id) ?? { count: 0, hasPhotos: false };
+      cell.count += marker.kind === 'cluster' ? marker.count : 1;
+      cell.hasPhotos ||= !!marker.hasPhotos;
+      live.set(id, cell);
+    }
+    expect(live.size).toBeGreaterThan(1);
+    expect(
+      new Map(
+        cells.map(({ id, count, hasPhotos }) => [id, { count, hasPhotos }]),
+      ),
+    ).toEqual(live);
+    expect(cells.filter(({ hasPhotos }) => hasPhotos)).toHaveLength(1);
+  });
+
+  it('finds density across the 180th meridian and replaces the old one', async () => {
+    const service = new ParkingService(db, {} as any);
+    const counts = async (west: number, east: number, zoom: number) => {
+      const { cells } = await service.density({
+        west,
+        south: -20,
+        east,
+        north: -10,
+        zoom,
+      });
+      return cells.map(({ count }) => count);
+    };
+    const parkings = [
+      parking('node/1', 179.9, -17),
+      parking('node/2', -179.9, -17),
+      parking('node/3', 21, -17),
+    ];
+    await sync(parkings);
+    await updateParkingDensity(db);
+    expect(await counts(179, -179, 10)).toEqual([1, 1]);
+    expect(await counts(20, 22, 10)).toEqual([1]);
+    // Both ends in the same cell: it is found once.
+    expect(await counts(22, 20, 0)).toEqual([1, 1, 1]);
+
+    await decide('node/3', "status = 'archived'");
+    expect(await updateParkingDensity(db)).toMatchObject({ parkings: 2 });
+    expect(await counts(20, 22, 10)).toEqual([]);
+    expect(await counts(179, -179, 10)).toEqual([1, 1]);
   });
 
   it('ranks cities by shown parkings with photos', async () => {

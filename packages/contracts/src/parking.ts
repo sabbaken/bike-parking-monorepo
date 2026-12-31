@@ -10,13 +10,15 @@ const longitude = z.coerce.number().min(-180).max(180);
 const latitude = z.coerce.number().min(-90).max(90);
 // In degrees per side. The app requests parkings from zoom 11, where even a tablet shows less than this.
 const maxMapSpan = 2;
-export const mapViewportSchema = z.object({
+const viewportSchema = z.object({
   west: longitude,
   south: latitude,
   east: longitude,
   north: latitude,
   zoom: z.coerce.number().int().min(0).max(22),
-}).refine(({ south, north }) => south <= north, { message: 'Invalid latitude bounds' })
+});
+const latitudeOrder = ({ south, north }: { south: number; north: number }) => south <= north;
+export const mapViewportSchema = viewportSchema.refine(latitudeOrder, { message: 'Invalid latitude bounds' })
   .refine(({ west, south, east, north }) => {
     // The area crosses the 180th meridian when west is greater than east.
     const width = west <= east ? east - west : east - west + 360;
@@ -43,6 +45,23 @@ export const mapMarkerSchema = z.discriminatedUnion('kind', [
 ]);
 export type MapMarker = z.infer<typeof mapMarkerSchema>;
 export const mapResponseSchema = z.object({ markers: z.array(mapMarkerSchema) });
+
+// Roughly 2–4 km across a phone screen. Below this zoom the map shows the parking density instead of parkings.
+export const minParkingZoom = 13;
+
+// Parking density: how many parkings there are in each cell of a grid, counted in advance about once a day.
+export const densityViewportSchema = viewportSchema.extend({
+  zoom: z.coerce.number().int().min(0).max(minParkingZoom - 1),
+}).refine(latitudeOrder, { message: 'Invalid latitude bounds' });
+export const densityCellSchema = z.object({
+  id: z.string(),
+  // The average position of the parkings in the cell.
+  coordinates: coordinatesSchema,
+  count: z.number().int().positive(),
+  hasPhotos: z.boolean(),
+});
+export type DensityCell = z.infer<typeof densityCellSchema>;
+export const densityResponseSchema = z.object({ cells: z.array(densityCellSchema) });
 
 // How long the photo links from the API work, in seconds.
 export const photoUrlLifetime = 3600;

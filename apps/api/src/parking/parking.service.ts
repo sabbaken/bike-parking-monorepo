@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import type {
   Coordinates,
+  DensityCell,
   MapMarker,
   MapViewport,
   PhotoPlaceholder,
@@ -14,13 +15,27 @@ import type {
 import { DataSource } from 'typeorm';
 import { MediaStorageService } from '../media/media-storage.service';
 import { publicPhotoUrl } from '../media/public-media-url';
-import { shownSpotId, spotsShownAs } from './merged-spots';
+import { cellWidth, cityGroups, densityCellAt } from './density-grid';
+import {
+  isShownSpot,
+  projectedLocation,
+  shownSpotId,
+  shownSpotsWithPhotos,
+  spotsShownAs,
+} from './merged-spots';
 
 interface MapRow extends Coordinates {
   id: string;
   number: number;
   cell_x: string;
   cell_y: string;
+  count: number;
+  has_photos: boolean;
+}
+
+interface DensityRow extends Coordinates {
+  cell_x: number;
+  cell_y: number;
   count: number;
   has_photos: boolean;
 }
@@ -46,7 +61,6 @@ const ungroupedZoom = 16;
 // so groups are much sparser there and don't cover it.
 const districtZoom = 14;
 const districtGroups = 4;
-const cityGroups = 2.5;
 
 @Injectable()
 export class ParkingService {
@@ -63,15 +77,11 @@ export class ParkingService {
     zoom,
   }: MapViewport): Promise<{ markers: MapMarker[] }> {
     const groups = zoom >= districtZoom ? districtGroups : cityGroups;
-    const cellWidth = 40_075_016.69 / 2 ** zoom / groups;
     const rows: MapRow[] = await this.db.query(
       `WITH visible AS MATERIALIZED (
          SELECT id, number, location,
-           ST_Transform(ST_SetSRID(ST_MakePoint(
-             ST_X(location), greatest(-85.051129, least(85.051129, ST_Y(location)))
-           ), 4326), 3857) AS projected
-         FROM parking_spots s WHERE status = 'published'
-           AND (merged_into IS NULL OR ${shownSpotId('s')} = id) AND (
+           ${projectedLocation('s')} AS projected
+         FROM parking_spots s WHERE ${isShownSpot('s')} AND (
            ($1::double precision <= $3::double precision AND location && ST_MakeEnvelope($1,$2,$3,$4,4326))
            OR ($1 > $3 AND (location && ST_MakeEnvelope($1,$2,180,$4,4326)
                             OR location && ST_MakeEnvelope(-180,$2,$3,$4,4326)))
@@ -79,11 +89,7 @@ export class ParkingService {
        ),
        cells AS (
          SELECT *, floor(ST_X(projected) / $5) AS cell_x, floor(ST_Y(projected) / $5) AS cell_y,
-           id IN (
-             SELECT ${shownSpotId('owner')} FROM parking_photos p JOIN parking_spots owner ON owner.id = p.spot_id
-             WHERE owner.status = 'published' AND p.status = 'approved'
-               AND p.public_key IS NOT NULL AND p.public_thumbnail_key IS NOT NULL
-           ) AS has_photos
+           id IN ${shownSpotsWithPhotos} AS has_photos
          FROM visible
        )
        SELECT min(id::text) AS id, min(number) AS number,
@@ -93,7 +99,7 @@ export class ParkingService {
        GROUP BY cell_x, cell_y, CASE WHEN $6::int >= $7::int THEN id END
        ORDER BY count(*) DESC, min(number)
        LIMIT 1500`,
-      [west, south, east, north, cellWidth, zoom, ungroupedZoom],
+      [west, south, east, north, cellWidth(zoom, groups), zoom, ungroupedZoom],
     );
     return {
       markers: rows.map(
@@ -124,6 +130,40 @@ export class ParkingService {
             hasPhotos,
           };
         },
+      ),
+    };
+  }
+
+  async density({
+    west,
+    south,
+    east,
+    north,
+    zoom,
+  }: MapViewport): Promise<{ cells: DensityCell[] }> {
+    const min = densityCellAt({ latitude: south, longitude: west }, zoom);
+    const max = densityCellAt({ latitude: north, longitude: east }, zoom);
+    // The area crosses the 180th meridian when west is greater than east.
+    const columns =
+      west <= east
+        ? 'cell_x BETWEEN $2 AND $3'
+        : '(cell_x >= $2 OR cell_x <= $3)';
+    const rows: DensityRow[] = await this.db.query(
+      `SELECT cell_x, cell_y, count, has_photos, latitude, longitude
+       FROM parking_density_cells
+       WHERE zoom = $1 AND ${columns} AND cell_y BETWEEN $4 AND $5
+       ORDER BY count DESC, cell_x, cell_y
+       LIMIT 1500`,
+      [zoom, min.x, max.x, min.y, max.y],
+    );
+    return {
+      cells: rows.map(
+        ({ cell_x, cell_y, count, has_photos, latitude, longitude }) => ({
+          id: `density:${zoom}:${cell_x}:${cell_y}`,
+          coordinates: { latitude, longitude },
+          count,
+          hasPhotos: has_photos,
+        }),
       ),
     };
   }
